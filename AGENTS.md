@@ -7,3 +7,7 @@
   `~/.secrets/einkbro-keystore.properties`.
 - Build the `release` variant and install the appropriate ABI APK with
   `adb -s <device-serial> install -r` to preserve existing app data.
+
+---
+
+Android デバイスに入っているビルドについて、最終的な状態としては Relase ビルドが望ましい。作業中は Debug ビルドでもよい。
