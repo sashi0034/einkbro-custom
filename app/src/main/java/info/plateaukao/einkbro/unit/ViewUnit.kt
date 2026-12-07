@@ -638,9 +638,9 @@ object ViewUnit: KoinComponent {
         cs.constrainHeight(horizontalBar.id, barThickness)
         cs.connect(horizontalBar.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
         cs.connect(horizontalBar.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
-        // Inset by the themed contentSeparator's 5dp band so the load line
-        // sits just past the border instead of drawing on top of it.
-        val borderBand = (5 * density).toInt()
+        // Inset by the 1px contentSeparator hairline so the load line sits
+        // just past it instead of drawing on top of it.
+        val borderBand = 1
         if (atTop) {
             cs.connect(horizontalBar.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, borderBand)
         } else {

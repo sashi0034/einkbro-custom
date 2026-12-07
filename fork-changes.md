@@ -42,8 +42,8 @@ icon list.
 - `MainActivityLayout.setAppBarsVisibility()` is now the single writer for
   toolbar visibility, so fullscreen (including standalone WebApp windows), the
   url input and the search panel hide and restore both bars together.
-- `contentSeparator2` uses the same `ThemedEdgeBorderView` as the primary bar,
-  mirrored to face the page.
+- Both `contentSeparator` and `contentSeparator2` keep the thin 1px `DKGRAY`
+  hairline from pre-16.6.0 rather than upstream's thicker 5dp themed edge band.
 - `ChromeSetupDelegate.updateTopInsetForPage()` also treats a visible top-edge
   second bar (`appBar2` when the primary bar is at the bottom) as top chrome on
   Android 15+ start pages.

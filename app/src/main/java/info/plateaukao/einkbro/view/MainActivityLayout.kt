@@ -139,17 +139,12 @@ class MainActivityLayout(
             }
             root.addView(inputUrl)
 
-            // contentSeparator: the toolbar's page-facing edge as a themed
-            // border. It overlaps the content flush against the app bar; the
-            // toolbar side of the line is filled with the theme background
-            // and the page side stays transparent (stamp bites / sketch
-            // wobble are die-cut, showing the page through them) — the same
-            // semantics as the dialog frames.
+            // Fork override: keep the thin 1px DKGRAY hairline from pre-16.6.0
+            // for both toolbars instead of the 5dp themed edge band.
             val contentSeparator = ThemedEdgeBorderView(context).apply {
                 id = R.id.content_separator
                 layoutParams = ConstraintLayout.LayoutParams(
-                    ConstraintLayout.LayoutParams.MATCH_PARENT,
-                    (5 * context.resources.displayMetrics.density).toInt(),
+                    ConstraintLayout.LayoutParams.MATCH_PARENT, 1,
                 )
             }
             root.addView(contentSeparator)
@@ -157,8 +152,7 @@ class MainActivityLayout(
             val contentSeparator2 = ThemedEdgeBorderView(context).apply {
                 id = R.id.content_separator_2
                 layoutParams = ConstraintLayout.LayoutParams(
-                    ConstraintLayout.LayoutParams.MATCH_PARENT,
-                    (5 * context.resources.displayMetrics.density).toInt(),
+                    ConstraintLayout.LayoutParams.MATCH_PARENT, 1,
                 )
                 edgeAtTop = false
                 visibility = View.GONE
