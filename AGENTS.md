@@ -11,3 +11,5 @@
 ---
 
 Android デバイスに入っているビルドについて、最終的な状態としては Relase ビルドが望ましい。作業中は Debug ビルドでもよい。
+
+browser.keystore が存在しない場合は debug.keystore を使用してください。
