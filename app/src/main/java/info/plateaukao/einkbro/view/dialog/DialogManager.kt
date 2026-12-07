@@ -62,6 +62,7 @@ import info.plateaukao.einkbro.view.compose.MyTheme
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import info.plateaukao.einkbro.view.ThemedBorders
+import info.plateaukao.einkbro.view.withThemedFrame
 
 
 class DialogManager(
@@ -78,6 +79,7 @@ class DialogManager(
         setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
         isIndeterminate = false
         max = 100
+        withThemedFrame()
     }
 
     fun showEpubDialog(
@@ -185,7 +187,7 @@ class DialogManager(
         dialogRef = AlertDialog.Builder(activity, R.style.TouchAreaDialog)
             .apply { setView(composeView) }
             .create().apply {
-                window?.setBackgroundDrawable(ThemedBorders.windowPanel(activity))
+                withThemedFrame()
                 window?.decorView?.setViewTreeLifecycleOwner(activity as androidx.lifecycle.LifecycleOwner)
                 window?.decorView?.setViewTreeSavedStateRegistryOwner(activity as androidx.savedstate.SavedStateRegistryOwner)
             }
@@ -233,7 +235,7 @@ class DialogManager(
         dialogRef = AlertDialog.Builder(activity, R.style.TouchAreaDialog)
             .apply { setView(composeView) }
             .create().apply {
-                window?.setBackgroundDrawable(ThemedBorders.windowPanel(activity))
+                withThemedFrame()
                 window?.decorView?.setViewTreeLifecycleOwner(activity as androidx.lifecycle.LifecycleOwner)
                 window?.decorView?.setViewTreeSavedStateRegistryOwner(activity as androidx.savedstate.SavedStateRegistryOwner)
             }
@@ -331,7 +333,7 @@ class DialogManager(
             }
             .create().apply {
                 window?.setGravity(if (config.ui.isToolbarOnTop || showInCenter) Gravity.CENTER else Gravity.BOTTOM)
-                window?.setBackgroundDrawable(ThemedBorders.dialogFrame(activity))
+                withThemedFrame(ThemedBorders.dialogFrame(activity))
                 window?.decorView?.setViewTreeLifecycleOwner(activity as androidx.lifecycle.LifecycleOwner)
                 window?.decorView?.setViewTreeSavedStateRegistryOwner(activity as androidx.savedstate.SavedStateRegistryOwner)
             }
@@ -346,7 +348,7 @@ class DialogManager(
             .setView(view)
             .create().apply {
                 window?.setGravity(if (config.ui.isToolbarOnTop) Gravity.CENTER else Gravity.BOTTOM)
-                window?.setBackgroundDrawable(ThemedBorders.dialogFrame(activity))
+                withThemedFrame(ThemedBorders.dialogFrame(activity))
                 window?.decorView?.setViewTreeLifecycleOwner(activity as androidx.lifecycle.LifecycleOwner)
                 window?.decorView?.setViewTreeSavedStateRegistryOwner(activity as androidx.savedstate.SavedStateRegistryOwner)
             }
@@ -515,7 +517,7 @@ class DialogManager(
             .setNegativeButton(android.R.string.cancel, null)
             .create().apply {
                 window?.setGravity(if (config.ui.isToolbarOnTop) Gravity.CENTER else Gravity.BOTTOM)
-                window?.setBackgroundDrawable(ThemedBorders.dialogFrame(activity))
+                withThemedFrame(ThemedBorders.dialogFrame(activity))
             }
 
         dialog.setOnShowListener {

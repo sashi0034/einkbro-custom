@@ -1,6 +1,32 @@
 #include <jni.h>
 #include "third-party/ad-block/ad_block_client.h"
 
+// Class/method lookups cached at load time: matches() runs once per filter
+// list for every subresource, and FindClass/GetMethodID per call showed up
+// on the request path.
+static jclass gMatchResultClass = nullptr;
+static jmethodID gMatchResultInit = nullptr;
+static jclass gStringClass = nullptr;
+static jmethodID gStringBytesInit = nullptr;
+static jstring gUtf8Encoding = nullptr;
+
+extern "C"
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
+    JNIEnv *env;
+    if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        return JNI_ERR;
+    }
+    jclass matchResult = env->FindClass("io/github/edsuns/adblockclient/MatchResult");
+    gMatchResultClass = (jclass) env->NewGlobalRef(matchResult);
+    gMatchResultInit = env->GetMethodID(gMatchResultClass, "<init>",
+                                        "(ZLjava/lang/String;Ljava/lang/String;)V");
+    jclass stringCls = env->FindClass("java/lang/String");
+    gStringClass = (jclass) env->NewGlobalRef(stringCls);
+    gStringBytesInit = env->GetMethodID(gStringClass, "<init>", "([BLjava/lang/String;)V");
+    gUtf8Encoding = (jstring) env->NewGlobalRef(env->NewStringUTF("UTF-8"));
+    return JNI_VERSION_1_6;
+}
+
 extern "C"
 JNIEXPORT jlong
 JNICALL
@@ -56,8 +82,13 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_loadBasicData(JNIEnv *env,
                                                                 jbyteArray data,
                                                                 jboolean preserveRules) {
     int dataLength = env->GetArrayLength(data);
-    char *dataChars = new char[dataLength];
+    // parse() scans the input as a C string (its only loop exit is '\0'), so the
+    // buffer must be NUL-terminated; without this, when dataLength lands the
+    // allocation flush against the end of its mapped region the scan runs into
+    // the guard page and SIGSEGVs (deterministically for that list size).
+    char *dataChars = new char[dataLength + 1];
     env->GetByteArrayRegion(data, 0, dataLength, reinterpret_cast<jbyte *>(dataChars));
+    dataChars[dataLength] = '\0';
 
     auto *client = (AdBlockClient *) clientPointer;
     client->parse(dataChars, preserveRules);
@@ -75,11 +106,20 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_loadProcessedData(JNIEnv *env,
                                                                     jint dataLength) {
     // Only the first dataLength bytes belong to the native engine; the Kotlin
     // side appends its own regex-rule section after them (see RegexFilterSet).
-    char *dataChars = new char[dataLength];
+    // A valid blob is internally NUL-delimited, but a truncated store would let
+    // deserialize() scan past the end, so terminate it the same way as parse().
+    char *dataChars = new char[dataLength + 1];
     env->GetByteArrayRegion(data, 0, dataLength, reinterpret_cast<jbyte *>(dataChars));
+    dataChars[dataLength] = '\0';
 
     auto *client = (AdBlockClient *) clientPointer;
-    client->deserialize(dataChars);
+    if (!client->deserialize(dataChars, dataLength)) {
+        // deserialize() already reset the client and dropped every borrowed
+        // pointer into dataChars, so the buffer can be freed here. Returning 0
+        // tells the Kotlin side the stored blob is corrupt.
+        delete[] dataChars;
+        return 0;
+    }
 
     // We cannot delete dataChars here as adblock keeps a ptr to it.
     // Instead we send back a ptr ref so we can delete it later in the release method
@@ -133,9 +173,18 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_matches(JNIEnv *env, jobject /
                                                           jint filterOption) {
     jboolean isUrlCopy;
     const char *urlChars = env->GetStringUTFChars(url, &isUrlCopy);
+    if (!urlChars) {
+        return env->NewObject(gMatchResultClass, gMatchResultInit,
+                              static_cast<jboolean>(false), nullptr, nullptr);
+    }
 
     jboolean isDocumentCopy;
     const char *firstPartyDomainChars = env->GetStringUTFChars(firstPartyDomain, &isDocumentCopy);
+    if (!firstPartyDomainChars) {
+        env->ReleaseStringUTFChars(url, urlChars);
+        return env->NewObject(gMatchResultClass, gMatchResultInit,
+                              static_cast<jboolean>(false), nullptr, nullptr);
+    }
 
     auto *client = (AdBlockClient *) clientPointer;
 
@@ -149,10 +198,7 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_matches(JNIEnv *env, jobject /
                                  matchedExceptionFilter->ruleDefinition : nullptr;
 
     // create java MatchResult
-    jclass match_result_class = env->FindClass("io/github/edsuns/adblockclient/MatchResult");
-    jmethodID init_id = env->GetMethodID(match_result_class, "<init>",
-                                         "(ZLjava/lang/String;Ljava/lang/String;)V");
-    jobject matchResult = env->NewObject(match_result_class, init_id,
+    jobject matchResult = env->NewObject(gMatchResultClass, gMatchResultInit,
                                          shouldBlock,
                                          env->NewStringUTF(matchedRule),
                                          env->NewStringUTF(matchedExceptionRule));
@@ -171,13 +217,10 @@ jstring bytesToStringUTF(JNIEnv *env, const char *src) {
         return nullptr;
     }
     jsize len = strlen(src);
-    jstring encoding = env->NewStringUTF("UTF-8");
-    jclass stringCls = env->FindClass("java/lang/String");
-    jmethodID methodId = env->GetMethodID(stringCls, "<init>", "([BLjava/lang/String;)V");
     jbyteArray bytes = env->NewByteArray(len);
     env->SetByteArrayRegion(bytes, 0, len, (jbyte *) src);
 
-    return (jstring) env->NewObject(stringCls, methodId, bytes, encoding);
+    return (jstring) env->NewObject(gStringClass, gStringBytesInit, bytes, gUtf8Encoding);
 }
 
 extern "C"
@@ -188,6 +231,9 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_getElementHidingSelectors(JNIE
                                                                             jstring url) {
     jboolean isUrlCopy;
     const char *urlChars = env->GetStringUTFChars(url, &isUrlCopy);
+    if (!urlChars) {
+        return nullptr;
+    }
 
     auto *client = (AdBlockClient *) clientPointer;
     const char *selectors = client->getElementHidingSelectors(urlChars);
@@ -201,8 +247,7 @@ jobjectArray toStringArray(JNIEnv *env, const LinkedList<std::string> *rules) {
     if (!rules) {
         return nullptr;
     }
-    auto array = env->NewObjectArray(rules->length(),
-                                     env->FindClass("java/lang/String"), nullptr);
+    auto array = env->NewObjectArray(rules->length(), gStringClass, nullptr);
     int i = 0;
     for (auto r : *rules) {
         env->SetObjectArrayElement(array, i, env->NewStringUTF(r.c_str()));
@@ -219,6 +264,9 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_getExtendedCssSelectors(JNIEnv
                                                                           jstring url) {
     jboolean isUrlCopy;
     const char *urlChars = env->GetStringUTFChars(url, &isUrlCopy);
+    if (!urlChars) {
+        return nullptr;
+    }
 
     auto *client = (AdBlockClient *) clientPointer;
     const LinkedList<std::string> *rules = client->getExtendedCssSelectors(urlChars);
@@ -236,6 +284,9 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_getCssRules(JNIEnv *env,
                                                               jstring url) {
     jboolean isUrlCopy;
     const char *urlChars = env->GetStringUTFChars(url, &isUrlCopy);
+    if (!urlChars) {
+        return nullptr;
+    }
 
     auto *client = (AdBlockClient *) clientPointer;
     const LinkedList<std::string> *rules = client->getCssRules(urlChars);
@@ -253,6 +304,9 @@ Java_io_github_edsuns_adblockclient_AdBlockClient_getScriptlets(JNIEnv *env,
                                                                 jstring url) {
     jboolean isUrlCopy;
     const char *urlChars = env->GetStringUTFChars(url, &isUrlCopy);
+    if (!urlChars) {
+        return nullptr;
+    }
 
     auto *client = (AdBlockClient *) clientPointer;
     const LinkedList<std::string> *rules = client->getScriptlets(urlChars);

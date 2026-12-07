@@ -1,6 +1,7 @@
 package info.plateaukao.einkbro.view.dialog.compose
 
 import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -35,7 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import info.plateaukao.einkbro.R
+import info.plateaukao.einkbro.view.ThemedBorders
 import info.plateaukao.einkbro.view.compose.MyTheme
+import info.plateaukao.einkbro.view.compose.themedButtonBorder
+import info.plateaukao.einkbro.view.compose.themedItemShape
 
 class TextEditorDialogFragment(
     private val title: String,
@@ -78,10 +83,14 @@ class TextEditorDialogFragment(
 
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-        )
+        dialog?.window?.apply {
+            setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            // the style's static white would clash with dark/inverted/tinted themes
+            setBackgroundDrawable(ColorDrawable(ThemedBorders.baseArgb(requireContext())))
+        }
     }
 }
 
@@ -97,6 +106,7 @@ private fun TextEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .padding(12.dp),
     ) {
         Text(
@@ -134,6 +144,8 @@ private fun TextEditorScreen(
         ) {
             OutlinedButton(
                 onClick = onCancel,
+                border = themedButtonBorder(),
+                shape = themedItemShape(),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colors.onBackground,
                 ),
@@ -141,6 +153,7 @@ private fun TextEditorScreen(
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = { onSave(text) },
+                shape = themedItemShape(),
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = MaterialTheme.colors.onBackground,
                     contentColor = MaterialTheme.colors.background,

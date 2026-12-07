@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Divider
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -225,6 +226,10 @@ class BookmarksDialogFragment(
                     bookmarkViewModel.deleteBookmark(bookmark)
                 }
 
+                ContextMenuItemType.RefreshIcon -> bookmarkViewModel.refreshFavicon(bookmark) { found ->
+                    if (!found) context?.let { EBToast.show(it, getString(R.string.toast_favicon_not_found)) }
+                }
+
                 else -> Unit
             }
         }
@@ -244,13 +249,21 @@ fun DialogPanel(
     toggleGridViewAction: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    // Cap the panel to the usable screen height: without a bound the grid
+    // measures at full content height, the window overflows the screen, and
+    // the bottom action bar lands under (or past) the dialog frame. With the
+    // cap, the weighted list shrinks and scrolls while the bar stays visible.
+    val configuration = LocalConfiguration.current
+    val maxPanelHeight = (configuration.screenHeightDp - 120).dp
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = maxPanelHeight)
     ) {
         Box(Modifier.weight(1F, fill = false)) {
             content()
         }
-        Divider(thickness = 1.dp, color = MaterialTheme.colors.primary)
+        HorizontalSeparator()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -354,7 +367,7 @@ fun BookmarkList(
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             BookmarkGridItem(
                                 bookmark = bookmark,
-                                bitmap = remember(bookmark.url) { bookmarkViewModel.getFavicon(bookmark) },
+                                bitmap = remember(bookmark.url, bookmarkViewModel.faviconVersion.value) { bookmarkViewModel.getFavicon(bookmark) },
                                 isPressed = isPressed || isDragging,
                                 shouldShowDragHandle = shouldShowDragHandle,
                                 iconDragModifier = if (shouldShowDragHandle) Modifier.draggableHandle() else Modifier,
@@ -415,7 +428,7 @@ fun BookmarkList(
                     } else {
                         BookmarkItem(
                             bookmark = bookmark,
-                            bitmap = remember(bookmark.url) { bookmarkViewModel.getFavicon(bookmark) },
+                            bitmap = remember(bookmark.url, bookmarkViewModel.faviconVersion.value) { bookmarkViewModel.getFavicon(bookmark) },
                             isPressed = isPressed || isDragging,
                             shouldShowDragHandle = shouldShowDragHandle,
                             dragModifier = Modifier.draggableHandle(),

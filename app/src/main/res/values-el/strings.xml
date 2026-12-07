@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Ανανέωση εικονιδίου</string>
+    <string name="toast_favicon_not_found">Δεν βρέθηκε εικονίδιο για αυτόν τον ιστότοπο</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -462,6 +464,8 @@
     <string name="setting_summary_other_model_name">Εισάγετε όνομα μοντέλου για εναλλακτικό διακομιστή</string>
     <string name="setting_title_gemini_model_name">Όνομα μοντέλου Gemini</string>
     <string name="setting_summary_gemini_model_name">Εισάγετε όνομα μοντέλου Gemini (προεπιλογή: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Μοντέλο απομαγνητοφώνησης Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Μοντέλο για απομαγνητοφώνηση βίντεο χωρίς υπότιτλους· πρέπει να δέχεται είσοδο βίντεο (προεπιλογή: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Ιστορικό αποτελεσμάτων AI</string>
     <string name="setting_summary_gpt_query_list">Αποθηκευμένα αποτελέσματα ερωτημάτων AI</string>
     <string name="select_sentence">Επιλογή Πρότασης</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Άλλοι κανόνες σε αυτόν τον ιστότοπο</string>
     <string name="site_settings_inherited_from">από %1$s</string>
     <string name="site_settings_remove_rule">Αφαίρεση κανόνα</string>
+    <string name="site_rule_part_off">%1$s (ανενεργό)</string>
     <string name="site_settings_reset_to_inherited">Επαναφορά όλων στα κληρονομημένα</string>
     <string name="setting_title_site_rules">Ρυθμισμένοι ιστότοποι</string>
     <string name="setting_summary_site_rules">Δείτε, επεξεργαστείτε ή αφαιρέστε ρυθμίσεις ανά ιστότοπο χωρίς να επισκεφθείτε κάθε ιστότοπο</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Δεν έχει ρυθμιστεί πρόγραμμα-πελάτης Google OAuth σε αυτήν την έκδοση</string>
     <string name="gemini_transcribing_note">Δεν βρέθηκαν υπότιτλοι. Το βίντεο απομαγνητοφωνείται με το Gemini… μπορεί να διαρκέσει μερικά λεπτά.</string>
     <string name="video_transcription_failed">Η απομαγνητοφώνηση του βίντεο απέτυχε: %1$s</string>
+    <string name="page_crashed_reloading">Η σελίδα κατέρρευσε. Επαναφόρτωση…</string>
     <string name="chat_no_web_content">Δεν υπάρχει αναγνώσιμο περιεχόμενο σε αυτήν τη σελίδα για συνομιλία</string>
     <string name="setting_test_connection">Δοκιμή σύνδεσης</string>
     <string name="setting_summary_test_connection">Αποστολή μικρού δοκιμαστικού αιτήματος με το παραπάνω κλειδί και μοντέλο</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Χρώμα έμφασης για κουμπιά, περιγράμματα και διαλόγους</string>
     <string name="setting_title_border">Περίγραμμα</string>
     <string name="setting_title_fill">Γέμισμα</string>
+    <string name="invert_color_keep_images">Διατήρηση κανονικών εικόνων</string>
 </resources>

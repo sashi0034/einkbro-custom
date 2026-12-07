@@ -129,6 +129,24 @@ class AiConfigTest {
     }
 
     @Test
+    fun `externalSearchMethod migrates legacy Papago selection to Google`() {
+        sp.store["sp_external_search_method"] = 1
+        assertEquals(TRANSLATE_API.GOOGLE, config.externalSearchMethod)
+    }
+
+    @Test
+    fun `externalSearchMethod migrates legacy Naver selection to Google`() {
+        sp.store["sp_external_search_method"] = 2
+        assertEquals(TRANSLATE_API.GOOGLE, config.externalSearchMethod)
+    }
+
+    @Test
+    fun `externalSearchMethod preserves versioned LLM selection after Naver removal`() {
+        sp.store["sp_external_search_method"] = 102
+        assertEquals(TRANSLATE_API.LLM, config.externalSearchMethod)
+    }
+
+    @Test
     fun `reasoningEffort defaults to Default and round trips`() {
         assertEquals(ReasoningEffort.Default, config.reasoningEffort)
         config.reasoningEffort = ReasoningEffort.Off

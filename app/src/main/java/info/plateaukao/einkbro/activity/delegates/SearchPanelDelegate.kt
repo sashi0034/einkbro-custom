@@ -61,6 +61,7 @@ class SearchPanelDelegate(
             focusRequester.requestFocus()
             ViewUnit.showKeyboard(activity)
         }
+        binding.secondAppBarHiddenForSearch = true
         binding.setAppBarsVisibility(VISIBLE)
         ViewUnit.showKeyboard(activity)
     }

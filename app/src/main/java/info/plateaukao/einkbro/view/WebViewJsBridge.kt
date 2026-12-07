@@ -63,6 +63,12 @@ class WebViewJsBridge(private val webView: WebView) {
 
     //region Text Selection
 
+    suspend fun isEditingText(): Boolean = suspendCoroutine { continuation ->
+        webView.evaluateJavascript(
+            "(function(){var e=document.activeElement;return !!e && (e.tagName==='INPUT' || e.tagName==='TEXTAREA' || e.isContentEditable);})()"
+        ) { continuation.resume(it == "true") }
+    }
+
     suspend fun getSelectedText(): String = suspendCoroutine { continuation ->
         val js = "window.getSelection().toString();"
         webView.evaluateJavascript(js) { value ->
@@ -149,13 +155,28 @@ class WebViewJsBridge(private val webView: WebView) {
     //region Translation JS
 
     fun clearTranslationElements() {
+        (webView as? EBWebView)?.endTranslationSession()
         webView.evaluateJavascript(CLEAR_TRANSLATION_ELEMENTS_JS, null)
     }
 
+    /**
+     * Inject text_node_monitor.js with the current translation-session token baked into
+     * its getTranslation call site. The token authorizes the native bridge to spend the
+     * user's translation key; it is substituted as a string literal (never assigned to a
+     * page-visible variable). Falls back to an empty token when the host isn't an
+     * EBWebView, which the native side then rejects — no translation, but no leak.
+     */
+    private fun injectTextNodeMonitor(token: String) {
+        val js = loadAssetFile("text_node_monitor.js")
+            .replace("__EINKBRO_TL_TOKEN__", token)
+        webView.evaluateJavascript(js, null)
+    }
+
     fun translateByParagraphInPlaceReplace() {
+        val token = (webView as? EBWebView)?.beginTranslationSession() ?: ""
         webView.evaluateJavascript("window._translateInPlace = true;", null)
         evaluateJsFile("translate_by_paragraph.js") {
-            evaluateJsFile("text_node_monitor.js", false)
+            injectTextNodeMonitor(token)
         }
     }
 
@@ -168,8 +189,9 @@ class WebViewJsBridge(private val webView: WebView) {
             TranslationTextStyle.BOLD -> TRANSLATED_P_CSS_BOLD
         }
         updateCssSlot(CSS_SLOT_TRANSLATION, textBlockStyle)
+        val token = (webView as? EBWebView)?.beginTranslationSession() ?: ""
         evaluateJsFile("translate_by_paragraph.js") {
-            evaluateJsFile("text_node_monitor.js", false)
+            injectTextNodeMonitor(token)
         }
     }
 
@@ -280,9 +302,14 @@ class WebViewJsBridge(private val webView: WebView) {
         webView.evaluateJavascript(loadAssetFile("disable_reader_mode_at_source_end.js"), null)
     }
 
-    fun replaceWithReaderModeBody(keepExtraContent: Boolean, callback: ValueCallback<String>?) {
+    fun collectSmartReaderCandidates(callback: ValueCallback<String>) {
+        evaluateJsFile("smart_reader_candidates.js", false, callback)
+    }
+
+    fun replaceWithReaderModeBody(keepExtraContent: Boolean, callback: ValueCallback<String>?, excludedBlocks: List<String> = emptyList()) {
+        val exclusions = org.json.JSONArray(excludedBlocks).toString()
         webView.evaluateJavascript(
-            "(function() { ${replaceWithReaderModeBodyJs(keepExtraContent)} })();",
+            "(function() { ${replaceWithReaderModeBodyJs(keepExtraContent, exclusions)} })();",
             callback
         )
     }
@@ -336,16 +363,28 @@ class WebViewJsBridge(private val webView: WebView) {
             }
         }
 
-        private fun replaceWithReaderModeBodyJs(keepExtraContent: Boolean) = """
+        private fun replaceWithReaderModeBodyJs(keepExtraContent: Boolean, exclusions: String) = """
             ${if (keepExtraContent) "inlineCodeStyles();" else ""}
             var sourceElements = getReaderSourceElements();
             var scopedDoc = (typeof getReadabilityScopedDocument === 'function')
                 ? getReadabilityScopedDocument(sourceElements)
                 : null;
             var documentClone = scopedDoc || document.cloneNode(true);
+            // Tag the full-document clone before smart-reader exclusions drop nodes,
+            // so the 1:1 index mapping with the live source elements stays intact.
             if (!scopedDoc) {
                 markReaderCloneSourceElements(documentClone, sourceElements);
             }
+            var excluded = $exclusions;
+            excluded.forEach(function(id) {
+                var node = documentClone.querySelector('[data-eb-smart-reader="' + id + '"]');
+                if (node && !node.closest('article, [role="article"]') &&
+                    !node.matches('main, [role="main"]') &&
+                    !node.querySelector('article, [role="article"], main, [role="main"]')) node.remove();
+            });
+            document.querySelectorAll('[data-eb-smart-reader]').forEach(function(node) {
+                node.removeAttribute('data-eb-smart-reader');
+            });
             var article = new Readability(documentClone, ${readabilityOptions(keepExtraContent)}).parse();
 
             if (article) {

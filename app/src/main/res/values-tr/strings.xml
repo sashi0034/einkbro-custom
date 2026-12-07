@@ -17,6 +17,8 @@
     <string name="menu_openFav">Sık Kullanılanı Aç</string>
     <string name="menu_openFav_newTab">Sık Kullanılanı yeni sekmede aç</string>
     <string name="menu_delete">Sil</string>
+    <string name="menu_refresh_icon">Simgeyi yenile</string>
+    <string name="toast_favicon_not_found">Bu site için simge bulunamadı</string>
     <string name="menu_edit">Düzenle</string>
     <string name="menu_closeTab">Sekmeyi kapat</string>
     <string name="menu_download">İndirmeleri aç</string>
@@ -462,6 +464,8 @@
     <string name="setting_summary_other_model_name">Alternatif sunucu için model adı girin</string>
     <string name="setting_title_gemini_model_name">Gemini model adı</string>
     <string name="setting_summary_gemini_model_name">Gemini model adını girin (varsayılan: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini transkripsiyon modeli</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Altyazısız videoları yazıya dökmek için model; video girişini desteklemelidir (varsayılan: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Yapay zeka sonuç geçmişi</string>
     <string name="setting_summary_gpt_query_list">Kaydedilmiş yapay zeka sorgu sonuçları</string>
     <string name="select_sentence">Cümle Seç</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Bu sitedeki diğer kurallar</string>
     <string name="site_settings_inherited_from">%1$s kaynağından</string>
     <string name="site_settings_remove_rule">Kuralı kaldır</string>
+    <string name="site_rule_part_off">%1$s (kapalı)</string>
     <string name="site_settings_reset_to_inherited">Tümünü devralınana sıfırla</string>
     <string name="setting_title_site_rules">Yapılandırılmış siteler</string>
     <string name="setting_summary_site_rules">Her siteyi ziyaret etmeden siteye özel ayarları inceleyin, düzenleyin veya kaldırın</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Bu derlemede yapılandırılmış bir Google OAuth istemcisi yok</string>
     <string name="gemini_transcribing_note">Altyazı bulunamadı. Video Gemini ile yazıya dökülüyor… bu birkaç dakika sürebilir.</string>
     <string name="video_transcription_failed">Video transkripsiyonu başarısız oldu: %1$s</string>
+    <string name="page_crashed_reloading">Sayfa çöktü. Yeniden yükleniyor…</string>
     <string name="chat_no_web_content">Bu sayfada sohbet edilecek okunabilir içerik yok</string>
     <string name="setting_test_connection">Bağlantıyı test et</string>
     <string name="setting_summary_test_connection">Yukarıdaki anahtar ve modelle küçük bir test isteği gönderir</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Düğmeler, kenarlıklar ve iletişim kutuları için vurgu rengi</string>
     <string name="setting_title_border">Kenarlık</string>
     <string name="setting_title_fill">Dolgu</string>
+    <string name="invert_color_keep_images">Görselleri normal tut</string>
 </resources>

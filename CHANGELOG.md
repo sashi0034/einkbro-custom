@@ -1,3 +1,58 @@
+### 16.7.1
+#### Features
+* Reader mode: optional Jev smart extraction filters out navigation, advertisements, related content, and comments with a configured TypeSafe API key
+
+#### Fixes
+* Tabs: keep original pages accessible after opening popups and avoid stale WebViews after removing tabs
+* Dictionary: restore translation by resolving the translation ViewModel through Koin
+* Custom fonts: handle missing font documents without crashing
+
+---
+
+### 16.7.0
+#### Features
+* Site settings: override WebView dark mode and reserve page height for individual sites
+* AI responses render rich Markdown, including inline images and Mermaid diagrams
+* AI: configure a dedicated Gemini model and thinking setting for YouTube transcript requests
+* Downloads: non-Play builds can hand downloaded APKs to the system package installer again; the Play build continues to open Downloads to comply with Play policy
+
+#### Improvements
+* Ad blocking: native CSS `:has()` support replaces the ExtendedCss JavaScript library, improving speed and reducing APK size
+* Theming: remaining dialogs, buttons, and checkboxes consistently use themed borders and colors
+* Performance: reduce memory use, speed up page loading, and shrink the APK
+
+#### Fixes
+* WebView: rebuild a tab after its renderer dies instead of losing the tab
+* Tabs: keep focus synchronized after closing a tab
+* Reader mode: restore a lead image when it sits outside the article container (#635)
+* EPUB: avoid pruning valid titles
+* Favicons remain attached to bookmarks across cross-host redirects
+* Blocked image requests receive transparent responses instead of broken-image placeholders
+* Ad blocking: harden the native/JNI parser against corrupt or hostile filter data
+* Theming: remove the built-in AlertDialog border added by Boox firmware
+* Translation: remove the no-longer-supported Naver and Papago providers
+
+---
+
+### 16.6.0
+#### Features
+* Site settings: per-site Images switch — turn image loading off for just one site, resolved through the same path → host → global rule chain and applied on every navigation within the site (#634)
+* Site settings: per-site on/off switches for custom CSS and post-load JavaScript
+* Theming: the toolbar's page-facing edge is drawn as a real themed border (stamp perforations and sketch wobble show the page through them), and the load-progress line renders the theme's separator pattern in the accent color
+* Theming: dividers inside dialogs follow the theme's border style (dashed, double rule, perforation, hand-drawn wobble…), with a little more breathing room around dialog content
+
+#### Improvements
+* Menu dialog: section subtitle labels are removed — the themed dividers already separate the groups
+
+#### Fixes
+* Security: the translation JS bridge is gated behind a native per-session token, so untrusted pages can no longer call it to spend your OpenAI/Gemini API key
+* Favicons are fetched from the document itself and stored under the correct host, so an icon can no longer end up on another site's bookmarks, history, tabs or start page; bookmark long-press gains "Refresh icon"
+* Long-press menus (bookmarks, links/images, text selection) open above the finger instead of underneath it
+* Bookmarks: the edit dialog renders in the themed window, so it shows the selected border style
+* Bookmarks: the dialog no longer grows past the screen height, keeping the bottom action bar visible
+
+---
+
 ### 16.5.0
 #### Features
 * Theming: choose an accent color (7 presets or a custom color picked on a hue wheel), a border style (classic, round, sharp, paper, dashed, postage stamp, hand-drawn sketch, certificate, sticker, or none), and a fill (tonal, gradient with an adjustable direction/level dial, or subtle stripe/dot/graph/ruled/crosshatch patterns) - every combination applies live to dialogs, panels, settings, and the toolbar, with an Invert colors mode for a colored dark look

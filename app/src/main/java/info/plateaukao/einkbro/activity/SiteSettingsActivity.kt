@@ -74,11 +74,14 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent {
                         globalBlackFont = config.display.blackFontStyle,
                         globalFontBoldness = config.display.fontBoldness,
                         globalDesktopMode = config.browser.desktop,
+                        globalWebViewDarkMode = config.isAppDarkMode(this@SiteSettingsActivity),
                         defaultViewportWidth = DEFAULT_DESKTOP_VIEWPORT_WIDTH,
                         globalJavascript = config.browser.enableJavascript || javascript.isWhite(url),
                         globalAdBlock = config.browser.adBlock && !adBlock.isWhite(url),
                         globalCookies = config.browser.cookies || cookie.isWhite(url),
+                        globalImages = config.browser.enableImages,
                         globalTranslationMode = config.translation.translationMode,
+                        globalPageReservedOffset = config.touch.pageReservedOffsetInString,
                         onEditText = { title, initial, onResult ->
                             TextEditorDialogFragment(title, initial, onResult)
                                 .show(supportFragmentManager, "text_editor")

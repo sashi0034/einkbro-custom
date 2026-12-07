@@ -17,6 +17,8 @@
     <string name="menu_openFav">Otevřít oblíbené</string>
     <string name="menu_openFav_newTab">Otevřít oblíbené v nové kartě</string>
     <string name="menu_delete">Smazat</string>
+    <string name="menu_refresh_icon">Obnovit ikonu</string>
+    <string name="toast_favicon_not_found">Pro tento web nebyla nalezena žádná ikona</string>
     <string name="menu_edit">Upravit</string>
     <string name="menu_closeTab">Zavřít kartu</string>
     <string name="menu_download">Otevřít stažené</string>
@@ -458,6 +460,8 @@
     <string name="setting_summary_other_model_name">Zadejte název modelu pro alternativní server</string>
     <string name="setting_title_gemini_model_name">Název modelu Gemini</string>
     <string name="setting_summary_gemini_model_name">Zadejte název modelu Gemini (výchozí: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Model Gemini pro přepis</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model pro přepis videí bez titulků; musí přijímat video na vstupu (výchozí: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Historie výsledků AI</string>
     <string name="setting_summary_gpt_query_list">Uložené výsledky dotazů AI</string>
     <string name="select_sentence">Vybrat větu</string>
@@ -559,6 +563,7 @@
     <string name="site_settings_other_rules">Další pravidla na tomto webu</string>
     <string name="site_settings_inherited_from">z %1$s</string>
     <string name="site_settings_remove_rule">Odebrat pravidlo</string>
+    <string name="site_rule_part_off">%1$s (vypnuto)</string>
     <string name="site_settings_reset_to_inherited">Obnovit vše na zděděné</string>
     <string name="setting_title_site_rules">Nakonfigurované weby</string>
     <string name="setting_summary_site_rules">Zkontrolujte, upravte nebo odeberte nastavení webů, aniž byste je museli navštívit</string>
@@ -575,6 +580,7 @@
     <string name="drive_not_configured">V tomto sestavení není nakonfigurován žádný klient Google OAuth</string>
     <string name="gemini_transcribing_note">Nebyly nalezeny žádné titulky. Video se přepisuje pomocí Gemini… může to trvat několik minut.</string>
     <string name="video_transcription_failed">Přepis videa se nezdařil: %1$s</string>
+    <string name="page_crashed_reloading">Stránka spadla. Načítá se znovu…</string>
     <string name="chat_no_web_content">Na této stránce není žádný čitelný obsah pro chat</string>
     <string name="setting_test_connection">Otestovat připojení</string>
     <string name="setting_summary_test_connection">Odešle malý testovací požadavek s výše uvedeným klíčem a modelem</string>
@@ -586,4 +592,5 @@
     <string name="setting_summary_ui_theme">Barva zvýraznění pro tlačítka, okraje a dialogy</string>
     <string name="setting_title_border">Okraj</string>
     <string name="setting_title_fill">Výplň</string>
+    <string name="invert_color_keep_images">Ponechat obrázky normální</string>
 </resources>

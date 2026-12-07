@@ -66,7 +66,13 @@
         var scrollable = findInnerScrollable();
         if (!scrollable) return "false";
 
-        var scrollAmount = direction * (scrollable.clientHeight * (1 - offsetPercent) - offsetPx);
+        // offsetPx is in CSS pixels (matching clientHeight). Clamp so a large
+        // reserved offset on a short inner container never scrolls backwards.
+        var step = scrollable.clientHeight * (1 - offsetPercent) - offsetPx;
+        if (step <= 0) {
+            step = Math.max(1, Math.floor(scrollable.clientHeight * 0.5));
+        }
+        var scrollAmount = direction * step;
         var before = scrollable.scrollTop;
         scrollable.scrollBy({
             top: scrollAmount,

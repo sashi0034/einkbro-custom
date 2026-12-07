@@ -16,6 +16,8 @@
     <string name="menu_openFav">開啟首頁</string>
     <string name="menu_openFav_newTab">在新分頁開啟首頁</string>
     <string name="menu_delete">刪除</string>
+    <string name="menu_refresh_icon">重新整理圖示</string>
+    <string name="toast_favicon_not_found">找不到此網站的圖示</string>
     <string name="menu_edit">編輯</string>
     <string name="menu_closeTab">關閉分頁</string>
     <string name="menu_download">開啟下載</string>
@@ -429,6 +431,8 @@
     <string name="setting_summary_other_model_name">Input model name for alternative server</string>
     <string name="setting_title_gemini_model_name">Gemini Model Name</string>
     <string name="setting_summary_gemini_model_name">Input Gemini model name (default: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini 逐字稿模型</string>
+    <string name="setting_summary_gemini_transcribe_model_name">用於將無字幕影片轉成逐字稿的模型，須支援影片輸入（預設：gemini-3.5-flash）</string>
     <string name="setting_title_gpt_query_list">AI 查詢歷史記錄</string>
     <string name="setting_summary_gpt_query_list">已儲存的 AI 回傳結果</string>
     <string name="select_sentence">選取句子</string>
@@ -613,6 +617,7 @@
     <string name="site_settings_other_rules">此網站的其他規則</string>
     <string name="site_settings_inherited_from">繼承自 %1$s</string>
     <string name="site_settings_remove_rule">移除規則</string>
+    <string name="site_rule_part_off">%1$s（關）</string>
     <string name="site_settings_reset_to_inherited">全部重設為繼承值</string>
     <string name="setting_title_site_rules">已設定的網站</string>
     <string name="setting_summary_site_rules">無需逐一造訪網站即可檢視、編輯或移除各網站的設定</string>
@@ -629,6 +634,7 @@
     <string name="drive_not_configured">此版本未設定 Google OAuth 用戶端</string>
     <string name="gemini_transcribing_note">找不到字幕。正在使用 Gemini 轉錄影片……可能需要幾分鐘。</string>
     <string name="video_transcription_failed">影片轉錄失敗：%1$s</string>
+    <string name="page_crashed_reloading">頁面崩潰，正在重新載入…</string>
     <string name="chat_no_web_content">此頁面沒有可讀取的內容，無法開始聊天</string>
     <string name="setting_test_connection">測試連線</string>
     <string name="setting_summary_test_connection">使用上方的金鑰與模型送出小型測試請求</string>
@@ -640,4 +646,5 @@
     <string name="setting_summary_ui_theme">按鈕、邊框與對話框的強調色</string>
     <string name="setting_title_border">邊框</string>
     <string name="setting_title_fill">填充</string>
+    <string name="invert_color_keep_images">保持圖片原色</string>
 </resources>

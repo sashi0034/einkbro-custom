@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">רענון סמל</string>
+    <string name="toast_favicon_not_found">לא נמצא סמל לאתר זה</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -462,6 +464,8 @@
     <string name="setting_summary_other_model_name">הזן שם מודל עבור שרת חלופי</string>
     <string name="setting_title_gemini_model_name">שם מודל Gemini</string>
     <string name="setting_summary_gemini_model_name">הזן שם מודל Gemini (ברירת מחדל: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">מודל Gemini לתמלול</string>
+    <string name="setting_summary_gemini_transcribe_model_name">מודל לתמלול סרטונים ללא כתוביות; חייב לתמוך בקלט וידאו (ברירת מחדל: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">היסטוריית תוצאות AI</string>
     <string name="setting_summary_gpt_query_list">תוצאות שאילתות AI שנשמרו</string>
     <string name="select_sentence">בחירת משפט</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">כללים אחרים באתר זה</string>
     <string name="site_settings_inherited_from">מ-%1$s</string>
     <string name="site_settings_remove_rule">הסר כלל</string>
+    <string name="site_rule_part_off">%1$s (כבוי)</string>
     <string name="site_settings_reset_to_inherited">אפס הכל לערכים שעברו בירושה</string>
     <string name="setting_title_site_rules">אתרים מוגדרים</string>
     <string name="setting_summary_site_rules">סקירה, עריכה או הסרה של הגדרות לכל אתר בלי לבקר בכל אתר</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">לא הוגדר לקוח Google OAuth בגרסה זו</string>
     <string name="gemini_transcribing_note">לא נמצאו כתוביות. הסרטון מתומלל באמצעות Gemini… זה עשוי להימשך כמה דקות.</string>
     <string name="video_transcription_failed">תמלול הסרטון נכשל: %1$s</string>
+    <string name="page_crashed_reloading">הדף קרס. טוען מחדש…</string>
     <string name="chat_no_web_content">אין תוכן קריא בדף זה לשיחה</string>
     <string name="setting_test_connection">בדיקת חיבור</string>
     <string name="setting_summary_test_connection">שליחת בקשת בדיקה קטנה עם המפתח והמודל שלמעלה</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">צבע הדגשה לכפתורים, מסגרות ותיבות דו־שיח</string>
     <string name="setting_title_border">מסגרת</string>
     <string name="setting_title_fill">מילוי</string>
+    <string name="invert_color_keep_images">שמור תמונות בצבעים רגילים</string>
 </resources>

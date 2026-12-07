@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Otwórz ulubione w nowej karcie</string>
     <string name="menu_delete">Usuń</string>
+    <string name="menu_refresh_icon">Odśwież ikonę</string>
+    <string name="toast_favicon_not_found">Nie znaleziono ikony dla tej witryny</string>
     <string name="menu_edit">Dostosuj</string>
     <string name="menu_closeTab">Zamknij kartę</string>
     <string name="menu_download">Pobrane</string>
@@ -454,6 +456,8 @@
     <string name="setting_summary_other_model_name">Wprowadź nazwę modelu dla alternatywnego serwera</string>
     <string name="setting_title_gemini_model_name">Nazwa modelu Gemini</string>
     <string name="setting_summary_gemini_model_name">Wprowadź nazwę modelu Gemini (domyślnie: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Model transkrypcji Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model do transkrypcji filmów bez napisów; musi obsługiwać wejście wideo (domyślnie: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Historia wyników AI</string>
     <string name="setting_summary_gpt_query_list">Zapisane wyniki zapytań AI</string>
     <string name="select_sentence">Zaznacz zdanie</string>
@@ -555,6 +559,7 @@
     <string name="site_settings_other_rules">Inne reguły w tej witrynie</string>
     <string name="site_settings_inherited_from">z %1$s</string>
     <string name="site_settings_remove_rule">Usuń regułę</string>
+    <string name="site_rule_part_off">%1$s (wył.)</string>
     <string name="site_settings_reset_to_inherited">Przywróć wszystko do odziedziczonych</string>
     <string name="setting_title_site_rules">Skonfigurowane witryny</string>
     <string name="setting_summary_site_rules">Przeglądaj, edytuj lub usuwaj ustawienia witryn bez odwiedzania każdej z nich</string>
@@ -571,6 +576,7 @@
     <string name="drive_not_configured">W tej kompilacji nie skonfigurowano klienta Google OAuth</string>
     <string name="gemini_transcribing_note">Nie znaleziono napisów. Transkrybowanie filmu za pomocą Gemini… może to potrwać kilka minut.</string>
     <string name="video_transcription_failed">Transkrypcja wideo nie powiodła się: %1$s</string>
+    <string name="page_crashed_reloading">Strona uległa awarii. Ponowne ładowanie…</string>
     <string name="chat_no_web_content">Brak czytelnej treści na tej stronie do rozmowy</string>
     <string name="setting_test_connection">Testuj połączenie</string>
     <string name="setting_summary_test_connection">Wysyła małe żądanie testowe z powyższym kluczem i modelem</string>
@@ -582,4 +588,5 @@
     <string name="setting_summary_ui_theme">Kolor akcentu dla przycisków, obramowań i okien dialogowych</string>
     <string name="setting_title_border">Obramowanie</string>
     <string name="setting_title_fill">Wypełnienie</string>
+    <string name="invert_color_keep_images">Zachowaj normalne obrazy</string>
 </resources>

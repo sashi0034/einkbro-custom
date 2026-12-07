@@ -17,7 +17,6 @@ import info.plateaukao.einkbro.data.remote.OpenAiRepository
 import info.plateaukao.einkbro.task.TaskProgress
 import info.plateaukao.einkbro.data.remote.ImageTranslateResult
 import info.plateaukao.einkbro.data.remote.TranslateRepository
-import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.util.TranslationLanguage
@@ -29,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 class TranslationViewModel(
@@ -54,9 +52,6 @@ class TranslationViewModel(
     private val _translationLanguage = MutableStateFlow(config.translation.translationLanguage)
     val translationLanguage: StateFlow<TranslationLanguage> = _translationLanguage.asStateFlow()
 
-    private val _sourceLanguage = MutableStateFlow(config.translation.sourceLanguage)
-    val sourceLanguage: StateFlow<TranslationLanguage> = _sourceLanguage.asStateFlow()
-
     private val _rotateResultScreen = MutableStateFlow(false)
     val rotateResultScreen: StateFlow<Boolean> = _rotateResultScreen.asStateFlow()
 
@@ -73,6 +68,11 @@ class TranslationViewModel(
     var pageTitle: String = ""
 
     private var toBeSavedResponseString = ""
+
+    // Raw markdown behind [responseMessage] for AI answers (empty for the plain
+    // translators), so the dialog can pick out images an AnnotatedString can't show.
+    private val _responseMarkdown = MutableStateFlow("")
+    val responseMarkdown: StateFlow<String> = _responseMarkdown.asStateFlow()
 
     /**
      * While a task stream is driving [_responseMessage], any default GPT / translate
@@ -101,6 +101,7 @@ class TranslationViewModel(
     fun updateInputMessage(userMessage: String) {
         _inputMessage.value = HelperUnit.unescapeJava(userMessage)
         _responseMessage.value = AnnotatedString("...")
+        _responseMarkdown.value = ""
     }
 
     fun updateTranslationLanguage(language: TranslationLanguage) {
@@ -110,30 +111,11 @@ class TranslationViewModel(
     fun updateTranslationLanguageAndGo(language: TranslationLanguage) {
         updateTranslationLanguage(language)
         _responseMessage.value = AnnotatedString("...")
+        _responseMarkdown.value = ""
         when (_translateMethod.value) {
             TRANSLATE_API.GOOGLE -> callGoogleTranslate()
-            TRANSLATE_API.PAPAGO -> callPapagoTranslate()
-            TRANSLATE_API.NAVER -> callNaverDict()
             TRANSLATE_API.DEEPL -> callDeepLTranslate()
             else -> Unit
-        }
-    }
-
-    fun updateSourceLanguage(language: TranslationLanguage) {
-        _sourceLanguage.value = language
-    }
-
-    fun isWebViewStyle(): Boolean {
-        return _translateMethod.value == TRANSLATE_API.NAVER
-    }
-
-    fun updateSourceLanguageAndGo(translateApi: TRANSLATE_API, language: TranslationLanguage) {
-        updateSourceLanguage(language)
-        _responseMessage.value = AnnotatedString("...")
-        when (translateApi) {
-            TRANSLATE_API.GOOGLE -> callGoogleTranslate()
-            TRANSLATE_API.PAPAGO -> callPapagoTranslate()
-            else -> {}
         }
     }
 
@@ -148,6 +130,7 @@ class TranslationViewModel(
         _translateMethod.value = translateApi
         config.ai.externalSearchMethod = translateApi
         _responseMessage.value = AnnotatedString("...")
+        _responseMarkdown.value = ""
 
         if (userMessage != null) {
             _inputMessage.value = userMessage
@@ -155,8 +138,6 @@ class TranslationViewModel(
 
         when (translateApi) {
             TRANSLATE_API.GOOGLE -> callGoogleTranslate()
-            TRANSLATE_API.PAPAGO -> callPapagoTranslate()
-            TRANSLATE_API.NAVER -> callNaverDict()
             TRANSLATE_API.LLM -> queryLlm()
             TRANSLATE_API.DEEPL -> callDeepLTranslate()
             TRANSLATE_API.GEMINI -> Unit
@@ -209,11 +190,14 @@ class TranslationViewModel(
         updateTranslateMethod(TRANSLATE_API.LLM)
         _inputMessage.value = ""
         _responseMessage.value = AnnotatedString("…")
+        _responseMarkdown.value = ""
         taskStreamJob?.cancel()
         taskStreamJob = viewModelScope.launch {
             progressFlow.collect { progress ->
                 if (progress == null) return@collect
-                _responseMessage.value = HelperUnit.parseMarkdown(renderProgress(progress))
+                val progressMarkdown = renderProgress(progress)
+                _responseMarkdown.value = progressMarkdown
+                _responseMessage.value = HelperUnit.parseMarkdown(progressMarkdown)
             }
         }
     }
@@ -258,20 +242,6 @@ class TranslationViewModel(
         return true
     }
 
-    private fun callNaverDict() {
-        val message = _inputMessage.value
-        viewModelScope.launch(Dispatchers.IO) {
-            val byteArray =
-                BrowserUnit.getResourceFromUrl("https://dict.naver.com/dict.search?query=$message}")
-            val document = Jsoup.parse(String(byteArray))
-            val container = document.getElementById("contents")
-            var content = ""
-            content += container?.getElementsByClass("section")?.html().orEmpty()
-            _responseMessage.value =
-                AnnotatedString("https://ja.dict.naver.com/#/search?query=$message}")
-        }
-    }
-
     private fun callGoogleTranslate() {
         val message = _inputMessage.value
         viewModelScope.launch(Dispatchers.IO) {
@@ -296,21 +266,6 @@ class TranslationViewModel(
             )
             if (result.isNullOrEmpty()) {
                 emitTranslationError("DeepL")
-            } else {
-                _responseMessage.value = AnnotatedString(result)
-            }
-        }
-    }
-
-    private fun callPapagoTranslate() {
-        val message = _inputMessage.value
-        viewModelScope.launch(Dispatchers.IO) {
-            val result = translateRepository.pTranslate(
-                message,
-                targetLanguage = config.translation.translationLanguage.value,
-            )
-            if (result.isNullOrEmpty()) {
-                emitTranslationError("Papago")
             } else {
                 _responseMessage.value = AnnotatedString(result)
             }
@@ -394,6 +349,7 @@ class TranslationViewModel(
             )
         }
         toBeSavedResponseString = ""
+        _responseMarkdown.value = ""
     }
 
 
@@ -451,6 +407,7 @@ class TranslationViewModel(
                 ?: "Something went wrong."
             // to remove think content from qwen3-style responses
             toBeSavedResponseString = responseContent
+            _responseMarkdown.value = responseContent
                 .replace(Regex("""<think>[\s\S]*?</think>\s*"""), "")
             _responseMessage.value = AnnotatedString(toBeSavedResponseString)
         }
@@ -460,6 +417,7 @@ class TranslationViewModel(
         when (val result = openAiRepository.queryGemini(messages, gptActionInfo)) {
             is ApiResult.Success -> {
                 toBeSavedResponseString = result.value
+                _responseMarkdown.value = result.value
                 _responseMessage.value = AnnotatedString(result.value)
             }
             is ApiResult.Failure -> emitFailure(result)
@@ -478,6 +436,7 @@ class TranslationViewModel(
                     responseString += it
                 }
                 toBeSavedResponseString = responseString.unescape()
+                _responseMarkdown.value = responseString.unescape()
                 _responseMessage.value = HelperUnit.parseMarkdown(toBeSavedResponseString)
             },
             doneAction = { },
@@ -503,6 +462,7 @@ class TranslationViewModel(
                 "AI request failed: ${failure.message}"
         }
         toBeSavedResponseString = text
+        _responseMarkdown.value = text
         _responseMessage.value = AnnotatedString(text)
         viewModelScope.launch { _errorFlow.emit(text) }
     }
@@ -562,7 +522,7 @@ class TranslationViewModel(
 }
 
 enum class TRANSLATE_API {
-    GOOGLE, PAPAGO, NAVER, LLM, DEEPL, OPENAI, GEMINI,
+    GOOGLE, LLM, DEEPL, OPENAI, GEMINI,
 }
 
 // Status text shown while the model is reasoning, before any answer arrives.

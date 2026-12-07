@@ -17,12 +17,33 @@ class DomainConfigManager(
     private val display: DisplayConfig,
     private val browser: BrowserConfig,
     private val translation: TranslationConfig,
+    private val touch: TouchConfig,
     private val persist: (DomainConfigurationData) -> Unit,
     private val remove: (String) -> Unit = {},
 ) {
     // ConcurrentHashMap: read from WebView worker threads (shouldInterceptRequest),
     // written on the main thread when a site config is saved.
     var domainConfigurationMap: MutableMap<String, DomainConfigurationData> = ConcurrentHashMap()
+
+    // Merged per-URL views, keyed by host+path. getEffectiveConfig runs twice
+    // per subresource on WebView worker threads, and scanning + sorting every
+    // rule plus a 20-field merge per request is measurable; any rule mutation
+    // clears the cache. Cached instances are shared — the getEffectiveConfig
+    // contract (read-only result) is what keeps that safe.
+    private val effectiveConfigCache = ConcurrentHashMap<String, DomainConfigurationData>()
+
+    private fun invalidateResolutionCache() = effectiveConfigCache.clear()
+
+    private fun save(rule: DomainConfigurationData) {
+        persist(rule)
+        invalidateResolutionCache()
+    }
+
+    /** Bulk-loads rules read from the database, replacing resolution state. */
+    fun putAllRules(rules: Map<String, DomainConfigurationData>) {
+        domainConfigurationMap.putAll(rules)
+        invalidateResolutionCache()
+    }
 
     // region resolution
 
@@ -50,7 +71,15 @@ class DomainConfigManager(
      * rule chain. Read-only — do not save it back (that would freeze inherited
      * values into whichever rule [DomainConfigurationData.domain] names).
      */
-    fun getEffectiveConfig(url: String): DomainConfigurationData = merge(url, matchingRules(url))
+    fun getEffectiveConfig(url: String): DomainConfigurationData {
+        val host = SiteRuleKey.hostOfUrl(url) ?: return DomainConfigurationData("")
+        val key = host + SiteRuleKey.pathOfUrl(url)
+        effectiveConfigCache[key]?.let { return it }
+        val merged = merge(url, matchingRules(url))
+        if (effectiveConfigCache.size >= MAX_CACHED_RESOLUTIONS) invalidateResolutionCache()
+        effectiveConfigCache[key] = merged
+        return merged
+    }
 
     /**
      * What [url] would resolve to if the rule [excludingKey] did not exist —
@@ -68,6 +97,7 @@ class DomainConfigManager(
             shouldTranslateSite = chain.firstNotNullOfOrNull { it.shouldTranslateSite },
             shouldUseWhiteBackground = chain.firstNotNullOfOrNull { it.shouldUseWhiteBackground },
             shouldInvertColor = chain.firstNotNullOfOrNull { it.shouldInvertColor },
+            webViewDarkMode = chain.firstNotNullOfOrNull { it.webViewDarkMode },
             fontSize = chain.firstNotNullOfOrNull { it.fontSize },
             fontType = chain.firstNotNullOfOrNull { it.fontType },
             boldFontStyle = chain.firstNotNullOfOrNull { it.boldFontStyle },
@@ -78,9 +108,11 @@ class DomainConfigManager(
             enableJavascript = chain.firstNotNullOfOrNull { it.enableJavascript },
             enableAdBlock = chain.firstNotNullOfOrNull { it.enableAdBlock },
             enableCookies = chain.firstNotNullOfOrNull { it.enableCookies },
+            enableImages = chain.firstNotNullOfOrNull { it.enableImages },
             translationMode = chain.firstNotNullOfOrNull { it.translationMode },
-            customCss = chain.firstNotNullOfOrNull { it.customCss?.takeIf { css -> css.isNotBlank() } },
-            postLoadJavascript = chain.firstNotNullOfOrNull { it.postLoadJavascript?.takeIf { js -> js.isNotBlank() } },
+            pageReservedOffset = chain.firstNotNullOfOrNull { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } },
+            customCss = chain.firstNotNullOfOrNull { it.activeCustomCss },
+            postLoadJavascript = chain.firstNotNullOfOrNull { it.activePostLoadJavascript },
         )
     }
 
@@ -117,11 +149,14 @@ class DomainConfigManager(
             return
         }
         domainConfigurationMap[config.domain] = config
-        persist(config)
+        save(config)
     }
 
     fun deleteRule(key: String) {
-        if (domainConfigurationMap.remove(key) != null) remove(key)
+        if (domainConfigurationMap.remove(key) != null) {
+            remove(key)
+            invalidateResolutionCache()
+        }
     }
 
     /**
@@ -147,7 +182,7 @@ class DomainConfigManager(
     fun toggleFixScroll(url: String): Boolean {
         val target = writeTargetFor(url) { it.shouldFixScroll } ?: return false
         target.shouldFixScroll = !shouldFixScroll(url)
-        persist(target)
+        save(target)
         return shouldFixScroll(url)
     }
 
@@ -156,7 +191,7 @@ class DomainConfigManager(
     fun toggleTranslateSite(url: String): Boolean {
         val target = writeTargetFor(url) { it.shouldTranslateSite } ?: return false
         target.shouldTranslateSite = !shouldTranslateSite(url)
-        persist(target)
+        save(target)
         return shouldTranslateSite(url)
     }
 
@@ -165,35 +200,40 @@ class DomainConfigManager(
     fun toggleWhiteBackground(url: String): Boolean {
         val target = writeTargetFor(url) { it.shouldUseWhiteBackground } ?: return false
         target.shouldUseWhiteBackground = !whiteBackground(url)
-        persist(target)
+        save(target)
         return whiteBackground(url)
     }
 
     fun hasInvertedColor(url: String): Boolean = resolve(url) { it.shouldInvertColor } ?: false
 
+    fun getWebViewDarkMode(url: String): Boolean? = resolve(url) { it.webViewDarkMode }
+
     fun toggleInvertedColor(url: String): Boolean {
         val target = writeTargetFor(url) { it.shouldInvertColor } ?: return false
         target.shouldInvertColor = !hasInvertedColor(url)
-        persist(target)
+        save(target)
         return hasInvertedColor(url)
     }
 
     fun setTranslationMode(url: String, mode: TranslationMode) {
         val target = writeTargetFor(url) { it.translationMode } ?: return
         target.translationMode = mode
-        persist(target)
+        save(target)
     }
 
+    /** Writing new code switches the script back on: a fresh save is meant to take effect. */
     fun setPostLoadJavascript(url: String, code: String?) {
         val target = writeTargetFor(url) { it.postLoadJavascript } ?: return
         target.postLoadJavascript = code?.ifBlank { null }
-        persist(target)
+        target.postLoadJavascriptEnabled = true
+        save(target)
     }
 
     fun setCustomCss(url: String, code: String?) {
         val target = writeTargetFor(url) { it.customCss } ?: return
         target.customCss = code?.ifBlank { null }
-        persist(target)
+        target.customCssEnabled = true
+        save(target)
     }
 
     // endregion
@@ -219,14 +259,25 @@ class DomainConfigManager(
     fun getEnableJavascript(url: String): Boolean =
         resolve(url) { it.enableJavascript } ?: browser.enableJavascript
 
+    fun getEnableImages(url: String): Boolean =
+        resolve(url) { it.enableImages } ?: browser.enableImages
+
     fun getTranslationMode(url: String): TranslationMode =
         resolve(url) { it.translationMode } ?: translation.translationMode
 
-    fun getCustomCss(url: String): String? =
-        resolve(url) { it.customCss?.takeIf { css -> css.isNotBlank() } }
+    fun getPageReservedOffset(url: String): String =
+        resolve(url) { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } }
+            ?: touch.pageReservedOffsetInString
 
-    fun getPostLoadJavascript(url: String): String? =
-        resolve(url) { it.postLoadJavascript?.takeIf { js -> js.isNotBlank() } }
+    /** The CSS to inject for [url]: first rule in the chain whose CSS is set and switched on. */
+    fun getCustomCss(url: String): String? = resolve(url) { it.activeCustomCss }
+
+    /** The JS to run after load for [url]: first rule in the chain whose JS is set and switched on. */
+    fun getPostLoadJavascript(url: String): String? = resolve(url) { it.activePostLoadJavascript }
 
     // endregion
+
+    companion object {
+        private const val MAX_CACHED_RESOLUTIONS = 512
+    }
 }

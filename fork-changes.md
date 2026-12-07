@@ -4,7 +4,7 @@ Changes in `sashi0034/einkbro-custom` that are not in upstream
 [`plateaukao/einkbro`](https://github.com/plateaukao/einkbro). Everything here is
 aimed at day-to-day reading on an e-ink device.
 
-Divergence point: upstream 16.5.0 (`5f295eb3`).
+Divergence point: upstream 16.5.0 (`5f295eb3`), synced through upstream `main` (`b16f02c3`, post-16.7.1).
 
 ---
 
@@ -40,8 +40,13 @@ icon list.
 - The second bar is icon-only: the tab strip, the url input bar and the search
   panel all stay with the primary bar.
 - `MainActivityLayout.setAppBarsVisibility()` is now the single writer for
-  toolbar visibility, so fullscreen, the url input and the search panel hide and
-  restore both bars together.
+  toolbar visibility, so fullscreen (including standalone WebApp windows), the
+  url input and the search panel hide and restore both bars together.
+- `contentSeparator2` uses the same `ThemedEdgeBorderView` as the primary bar,
+  mirrored to face the page.
+- `ChromeSetupDelegate.updateTopInsetForPage()` also treats a visible top-edge
+  second bar (`appBar2` when the primary bar is at the bottom) as top chrome on
+  Android 15+ start pages.
 - `ChromeSetupDelegate.applyStatusbarConstraints()` was reworked to resolve
   "what owns the top edge / the bottom edge" before chaining the status bar and
   the content between them, instead of branching on the toolbar position. The
@@ -281,7 +286,7 @@ a trail down the edge.
   together — they share a lifetime, ending at a finger scroll, a pinch or a
   scale change. Setting `isScrollbarFadingEnabled = true` returns the platform
   default and hides the bar immediately, so no timer of our own is needed.
-- `ViewUnit` wraps its two capture helpers in `withoutScrollbars {}`.
+- `ViewUnit` wraps `captureDrawingCache()` in `withoutScrollbars {}`.
   `View.draw()` paints scrollbars, so a pinned bar would otherwise be baked into
   a saved screenshot and into what the image translator reads.
 
@@ -311,7 +316,7 @@ leaves no way out of the tab but the toolbar.
   toolbar — is unchanged; the flag is read only once the history is exhausted.
 
 Files: `browser/BrowserController.kt`, `activity/BrowserActivity.kt`,
-`activity/KeyHandler.kt`.
+`activity/WebAppActivity.kt`, `activity/KeyHandler.kt`.
 
 
 ---
@@ -335,8 +340,7 @@ locales fall back to the default resources.
 
 ## Building
 
-The project needs JDK 17 or 21 (AGP 8.13.2 / Gradle 8.14.5). Note that JetBrains
-runtimes do not ship `jlink`, which the `ad-filter` module's build requires, so a
-JBR cannot be used even at a supported version — use a real JDK:
+The project needs JDK 17 or 21 (AGP 8.13.2 / Gradle 8.14.5), Android SDK
+Platform 36, NDK `27.0.12077973`, and CMake `3.22.1`.
 
-    JAVA_HOME=<a real JDK 17 or 21> ./gradlew assembleDebug
+    JAVA_HOME=<JDK 17 or 21> ./gradlew assembleDebug

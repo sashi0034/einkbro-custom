@@ -18,8 +18,8 @@ class MainActivityLayout(
     val twoPanelLayout: TwoPaneLayout,
     val activityMainContent: MainContentLayout,
     val inputUrl: ComposeView,
-    val contentSeparator: View,
-    val contentSeparator2: View,
+    val contentSeparator: ThemedEdgeBorderView,
+    val contentSeparator2: ThemedEdgeBorderView,
     val layoutOverview: ComposeView,
     val statusBar: ComposeView,
     val sideTabBar: ComposeView,
@@ -31,15 +31,24 @@ class MainActivityLayout(
      */
     var secondAppBarEnabled: Boolean = false
 
+    /** False in modes that replace the toolbar outright (such as the EPUB reader). */
+    var secondAppBarSupported: Boolean = true
+
+    /** True while the in-page search panel is open, hiding the opposite bar. */
+    var secondAppBarHiddenForSearch: Boolean = false
+
     /**
      * Shows or hides the whole toolbar area at once. Callers that hide the chrome
      * (fullscreen, the url input, the search panel) mean "the toolbars", not "the
-     * first toolbar" — and the second bar has to stay gone while it is switched off.
+     * first toolbar" — and the second bar has to stay gone while it is switched off
+     * or suppressed by an overlay/mode.
      */
     fun setAppBarsVisibility(visibility: Int) {
         appBar.visibility = visibility
         contentSeparator.visibility = visibility
-        val secondVisibility = if (secondAppBarEnabled) visibility else View.GONE
+        val secondVisibility =
+            if (secondAppBarEnabled && secondAppBarSupported && !secondAppBarHiddenForSearch) visibility
+            else View.GONE
         appBar2.visibility = secondVisibility
         contentSeparator2.visibility = secondVisibility
     }
@@ -130,22 +139,28 @@ class MainActivityLayout(
             }
             root.addView(inputUrl)
 
-            // contentSeparator View
-            val contentSeparator = View(context).apply {
+            // contentSeparator: the toolbar's page-facing edge as a themed
+            // border. It overlaps the content flush against the app bar; the
+            // toolbar side of the line is filled with the theme background
+            // and the page side stays transparent (stamp bites / sketch
+            // wobble are die-cut, showing the page through them) — the same
+            // semantics as the dialog frames.
+            val contentSeparator = ThemedEdgeBorderView(context).apply {
                 id = R.id.content_separator
                 layoutParams = ConstraintLayout.LayoutParams(
-                    ConstraintLayout.LayoutParams.MATCH_PARENT, 1
+                    ConstraintLayout.LayoutParams.MATCH_PARENT,
+                    (5 * context.resources.displayMetrics.density).toInt(),
                 )
-                setBackgroundColor(android.graphics.Color.DKGRAY)
             }
             root.addView(contentSeparator)
 
-            val contentSeparator2 = View(context).apply {
+            val contentSeparator2 = ThemedEdgeBorderView(context).apply {
                 id = R.id.content_separator_2
                 layoutParams = ConstraintLayout.LayoutParams(
-                    ConstraintLayout.LayoutParams.MATCH_PARENT, 1
+                    ConstraintLayout.LayoutParams.MATCH_PARENT,
+                    (5 * context.resources.displayMetrics.density).toInt(),
                 )
-                setBackgroundColor(android.graphics.Color.DKGRAY)
+                edgeAtTop = false
                 visibility = View.GONE
             }
             root.addView(contentSeparator2)

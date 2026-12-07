@@ -73,6 +73,7 @@ class DomainConfigManagerTest {
     private lateinit var display: DisplayConfig
     private lateinit var browser: BrowserConfig
     private lateinit var translation: TranslationConfig
+    private lateinit var touch: TouchConfig
     private val persisted = mutableListOf<DomainConfigurationData>()
     private val removed = mutableListOf<String>()
     private lateinit var manager: DomainConfigManager
@@ -85,10 +86,11 @@ class DomainConfigManagerTest {
         display = DisplayConfig(sp)
         browser = BrowserConfig(sp)
         translation = TranslationConfig(sp)
+        touch = TouchConfig(sp)
         persisted.clear()
         removed.clear()
         manager = DomainConfigManager(
-            display, browser, translation,
+            display, browser, translation, touch,
             persist = { persisted += it },
             remove = { removed += it },
         )
@@ -105,6 +107,22 @@ class DomainConfigManagerTest {
         assertEquals(browser.desktop, manager.getDesktopMode(page))
         assertFalse(manager.whiteBackground(page))
         assertTrue(manager.matchingRules(page).isEmpty())
+    }
+
+    @Test
+    fun `enableImages cascades per site and falls back to the global switch`() {
+        assertTrue(manager.getEnableImages(page))
+
+        browser.enableImages = false
+        assertFalse(manager.getEnableImages(page))
+
+        put(DomainConfigurationData("example.com", enableImages = true))
+        assertTrue(manager.getEnableImages(page))
+
+        put(DomainConfigurationData("example.com/docs", enableImages = false))
+        assertFalse(manager.getEnableImages(page))
+        assertTrue(manager.getEnableImages("https://example.com/blog"))
+        assertFalse(manager.getEnableImages("https://other.com/")) // global off
     }
 
     @Test
@@ -157,6 +175,18 @@ class DomainConfigManagerTest {
         assertFalse(manager.whiteBackground(page))
         assertTrue(manager.getDesktopMode("https://example.com/"))
         assertFalse(manager.getDesktopMode(page))
+    }
+
+    @Test
+    fun `webview dark mode cascades like other nullable booleans`() {
+        put(DomainConfigurationData("example.com", webViewDarkMode = true))
+        put(DomainConfigurationData("example.com/docs", webViewDarkMode = false))
+
+        assertTrue(manager.getWebViewDarkMode("https://example.com/") ?: false)
+        assertFalse(manager.getWebViewDarkMode(page) ?: true)
+
+        val inherited = manager.getInheritedConfig(page, "example.com/docs")
+        assertTrue(inherited.webViewDarkMode ?: false)
     }
 
     @Test
@@ -220,6 +250,21 @@ class DomainConfigManagerTest {
     }
 
     @Test
+    fun `page reserved height cascades per site and falls back to global`() {
+        touch.pageReservedOffsetInString = "90"
+
+        assertEquals("90", manager.getPageReservedOffset(page))
+        assertEquals(1, DomainConfigurationData("example.com", pageReservedOffset = "80").overrideCount)
+
+        put(DomainConfigurationData("example.com", pageReservedOffset = "80"))
+        put(DomainConfigurationData("example.com/docs", pageReservedOffset = "50%"))
+
+        assertEquals("50%", manager.getPageReservedOffset(page))
+        assertEquals("80", manager.getInheritedConfig(page, "example.com/docs").pageReservedOffset)
+        assertEquals("50%", manager.getEffectiveConfig(page).pageReservedOffset)
+    }
+
+    @Test
     fun `delete removes the rule and notifies persistence`() {
         put(DomainConfigurationData("example.com/docs", fontSize = 170))
         manager.deleteRule("example.com/docs")
@@ -268,6 +313,71 @@ class DomainConfigManagerTest {
 
         assertEquals("a{}", manager.getCustomCss(page))
         assertEquals("x()", manager.getPostLoadJavascript(page))
+    }
+
+    @Test
+    fun `switched-off css and js are skipped and fall through to the parent rule`() {
+        put(DomainConfigurationData("example.com", customCss = "a{}", postLoadJavascript = "x()"))
+        put(
+            DomainConfigurationData(
+                "example.com/docs", customCss = "b{}", postLoadJavascript = "y()",
+                customCssEnabled = false, postLoadJavascriptEnabled = false,
+            )
+        )
+
+        // the path rule keeps its code but the host rule's scripts apply
+        assertEquals("a{}", manager.getCustomCss(page))
+        assertEquals("x()", manager.getPostLoadJavascript(page))
+        assertEquals("b{}", manager.getRule("example.com/docs")!!.customCss)
+
+        // switching the host rule off too leaves nothing to inject
+        manager.getRule("example.com")!!.customCssEnabled = false
+        manager.getRule("example.com")!!.postLoadJavascriptEnabled = false
+        assertNull(manager.getCustomCss(page))
+        assertNull(manager.getPostLoadJavascript(page))
+        assertNull(manager.getEffectiveConfig(page).customCss)
+    }
+
+    @Test
+    fun `saving new code switches a disabled script back on`() {
+        put(DomainConfigurationData("example.com", customCss = "a{}", customCssEnabled = false))
+        put(DomainConfigurationData("example.com", postLoadJavascript = "x()", postLoadJavascriptEnabled = false)
+            .let { it.copy(customCss = "a{}", customCssEnabled = false) })
+
+        manager.setCustomCss(page, "b{}")
+        manager.setPostLoadJavascript(page, "y()")
+
+        val rule = manager.getRule("example.com")!!
+        assertTrue(rule.customCssEnabled)
+        assertTrue(rule.postLoadJavascriptEnabled)
+        assertEquals("b{}", manager.getCustomCss(page))
+        assertEquals("y()", manager.getPostLoadJavascript(page))
+    }
+
+    @Test
+    fun `rows written before the switches existed decode as enabled`() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val old = json.decodeFromString(
+            DomainConfigurationData.serializer(),
+            """{"domain":"example.com","customCss":"a{}","postLoadJavascript":"x()"}""",
+        )
+        assertTrue(old.customCssEnabled)
+        assertTrue(old.postLoadJavascriptEnabled)
+        assertEquals("a{}", old.activeCustomCss)
+        assertNull(old.copy(customCssEnabled = false).activeCustomCss)
+    }
+
+    @Test
+    fun `mergedWith carries the switch with whichever side supplied the script`() {
+        val local = DomainConfigurationData("example.com", customCss = "a{}", customCssEnabled = false)
+        val backup = DomainConfigurationData(
+            "example.com", customCss = "b{}", postLoadJavascript = "x()", postLoadJavascriptEnabled = false,
+        )
+        val merged = local.mergedWith(backup)
+        assertEquals("a{}", merged.customCss)
+        assertFalse(merged.customCssEnabled)
+        assertEquals("x()", merged.postLoadJavascript)
+        assertFalse(merged.postLoadJavascriptEnabled)
     }
 
     @Test

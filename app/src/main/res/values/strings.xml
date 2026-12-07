@@ -21,6 +21,8 @@
     <string name="menu_openFav">Open homepage</string>
     <string name="menu_openFav_newTab">Open homepage in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Refresh icon</string>
+    <string name="toast_favicon_not_found">No icon found for this site</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Downloads</string>
@@ -345,6 +347,7 @@
     <string name="reset_to_global">Reset All to Global</string>
     <string name="site_custom_css">Custom CSS</string>
     <string name="site_post_load_js">Post-Load JavaScript</string>
+    <string name="site_webview_dark_mode">WebView dark mode</string>
     <string name="site_force_viewport_width">Force viewport width (px)</string>
     <string name="site_force_viewport_width_hint">Use only if desktop UA alone is not enough</string>
     <string name="site_settings_scope">Apply to</string>
@@ -352,6 +355,7 @@
     <string name="site_settings_other_rules">Other rules on this site</string>
     <string name="site_settings_inherited_from">from %1$s</string>
     <string name="site_settings_remove_rule">Remove Rule</string>
+    <string name="site_rule_part_off">%1$s (off)</string>
     <string name="site_settings_reset_to_inherited">Reset All to Inherited</string>
     <string name="setting_title_site_rules">Configured sites</string>
     <string name="setting_summary_site_rules">Review, edit or remove per-site settings without visiting each site</string>
@@ -505,6 +509,10 @@
     <string name="content_adjustment">Content Adjustment</string>
     <string name="share_save"><![CDATA[Share & Save]]></string>
     <string name="setting_title_chat_gpt">Gen AI</string>
+    <string name="setting_title_jev_api_key">Jev API key</string>
+    <string name="setting_summary_jev_api_key">TypeSafe key for Smart Reader Mode</string>
+    <string name="setting_title_smart_reader_mode">Smart Reader Mode extraction</string>
+    <string name="setting_summary_smart_reader_mode">Send page block snippets to Jev to filter Reader Mode content. Requires a Jev API key.</string>
     <string name="setting_title_edit_gpt_api_key">OpenAI key</string>
     <string name="setting_summary_edit_gpt_api_key">Input key in order to use this feature</string>
     <string name="gpt_api_key_not_set">Add OpenAI key in Settings</string>
@@ -597,6 +605,8 @@
     <string name="setting_summary_other_model_name">Input model name for alternative server</string>
     <string name="setting_title_gemini_model_name">Gemini model name</string>
     <string name="setting_summary_gemini_model_name">Input Gemini model name (default: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini transcription model</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model for transcribing videos without captions; must accept video input (default: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">AI result history</string>
     <string name="setting_summary_gpt_query_list">Saved AI query results</string>
     <string name="select_sentence">Select Sentence</string>
@@ -739,6 +749,7 @@
     <string name="task_unknown">Unknown task.</string>
     <string name="gemini_transcribing_note">No captions found. Transcribing video with Gemini… this may take a few minutes.</string>
     <string name="video_transcription_failed">Video transcription failed: %1$s</string>
+    <string name="page_crashed_reloading">Page crashed. Reloading…</string>
     <string name="chat_no_web_content">No readable content on this page to chat about</string>
     <string name="setting_test_connection">Test connection</string>
     <string name="setting_summary_test_connection">Send a small test request with the key and model above</string>
@@ -747,4 +758,5 @@
     <string name="test_connection_failed">Connection failed: %1$s</string>
     <string name="setting_title_border">Border</string>
     <string name="setting_title_fill">Fill</string>
+    <string name="invert_color_keep_images">Keep images normal</string>
 </resources>

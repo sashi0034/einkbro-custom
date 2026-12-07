@@ -19,6 +19,8 @@
     <string name="menu_openFav">Открыть Избранное</string>
     <string name="menu_openFav_newTab">Открыть Избранное в новой вкладке</string>
     <string name="menu_delete">Удалить</string>
+    <string name="menu_refresh_icon">Обновить значок</string>
+    <string name="toast_favicon_not_found">Значок для этого сайта не найден</string>
     <string name="menu_edit">Изменить</string>
     <string name="menu_closeTab">Закрыть вкладку</string>
     <string name="menu_download">Загрузки</string>
@@ -480,6 +482,8 @@
     <string name="setting_summary_other_model_name">Вставьте сюда имя модели для альтернативного сервера</string>
     <string name="setting_title_gemini_model_name">Название модели Gemini</string>
     <string name="setting_summary_gemini_model_name">Вставьте сюда имя модели Gemini (модель по умолч.: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Модель Gemini для транскрипции</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Модель для расшифровки видео без субтитров; должна принимать видео на вход (по умолчанию: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">История результатов ИИ</string>
     <string name="setting_summary_gpt_query_list">Сохранённая история результатов ИИ</string>
     <string name="select_sentence">Выбрать предложение</string>
@@ -617,6 +621,7 @@
     <string name="site_settings_other_rules">Другие правила для этого сайта</string>
     <string name="site_settings_inherited_from">из %1$s</string>
     <string name="site_settings_remove_rule">Удалить правило</string>
+    <string name="site_rule_part_off">%1$s (выкл.)</string>
     <string name="site_settings_reset_to_inherited">Сбросить всё на унаследованное</string>
     <string name="setting_title_site_rules">Настроенные сайты</string>
     <string name="setting_summary_site_rules">Просматривайте, изменяйте и удаляйте настройки сайтов, не открывая каждый сайт</string>
@@ -633,6 +638,7 @@
     <string name="drive_not_configured">В этой сборке не настроен клиент Google OAuth</string>
     <string name="gemini_transcribing_note">Субтитры не найдены. Видео расшифровывается с помощью Gemini… это может занять несколько минут.</string>
     <string name="video_transcription_failed">Не удалось расшифровать видео: %1$s</string>
+    <string name="page_crashed_reloading">Страница аварийно завершилась. Перезагрузка…</string>
     <string name="chat_no_web_content">На этой странице нет читаемого содержимого для чата</string>
     <string name="setting_test_connection">Проверить подключение</string>
     <string name="setting_summary_test_connection">Отправляет небольшой тестовый запрос с указанным выше ключом и моделью</string>
@@ -644,4 +650,5 @@
     <string name="setting_summary_ui_theme">Акцентный цвет для кнопок, рамок и диалогов</string>
     <string name="setting_title_border">Рамка</string>
     <string name="setting_title_fill">Заливка</string>
+    <string name="invert_color_keep_images">Не инвертировать изображения</string>
 </resources>

@@ -15,6 +15,8 @@
     <string name="menu_openFav">打开主页</string>
     <string name="menu_openFav_newTab">在新标签页打开主页</string>
     <string name="menu_delete">删除</string>
+    <string name="menu_refresh_icon">刷新图标</string>
+    <string name="toast_favicon_not_found">未找到此网站的图标</string>
     <string name="menu_edit">编辑</string>
     <string name="menu_closeTab">关闭标签页</string>
     <string name="menu_download">下载</string>
@@ -397,6 +399,8 @@
     <string name="setting_summary_other_model_name">输入替代服务器模型名称</string>
     <string name="setting_title_gemini_model_name">Gemini模型名称</string>
     <string name="setting_summary_gemini_model_name">输入Gemini模型名称 (默认: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini 转录模型</string>
+    <string name="setting_summary_gemini_transcribe_model_name">用于转录无字幕视频的模型，须支持视频输入（默认：gemini-3.5-flash）</string>
     <string name="select_sentence">选择语句</string>
     <string name="select_paragraph">选择段落</string>
     <string name="setting_app_locale">界面语言</string>
@@ -543,6 +547,7 @@
     <string name="site_settings_other_rules">此网站的其他规则</string>
     <string name="site_settings_inherited_from">继承自 %1$s</string>
     <string name="site_settings_remove_rule">删除规则</string>
+    <string name="site_rule_part_off">%1$s（关）</string>
     <string name="site_settings_reset_to_inherited">全部重置为继承值</string>
     <string name="setting_title_site_rules">已配置的网站</string>
     <string name="setting_summary_site_rules">无需逐个访问网站即可查看、编辑或删除各网站的设置</string>
@@ -636,6 +641,7 @@
     <string name="drive_not_configured">此版本未配置 Google OAuth 客户端</string>
     <string name="gemini_transcribing_note">未找到字幕。正在使用 Gemini 转录视频……可能需要几分钟。</string>
     <string name="video_transcription_failed">视频转录失败：%1$s</string>
+    <string name="page_crashed_reloading">页面崩溃，正在重新加载…</string>
     <string name="chat_no_web_content">此页面没有可读内容，无法开始聊天</string>
     <string name="setting_test_connection">测试连接</string>
     <string name="setting_summary_test_connection">使用上方的密钥和模型发送一个小测试请求</string>
@@ -647,4 +653,5 @@
     <string name="setting_summary_ui_theme">按钮、边框和对话框的强调色</string>
     <string name="setting_title_border">边框</string>
     <string name="setting_title_fill">填充</string>
+    <string name="invert_color_keep_images">保持图片原色</string>
 </resources>

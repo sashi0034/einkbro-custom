@@ -74,9 +74,10 @@ class ComposeToolbarViewController(
 
     init {
         val iconEnums = if (isReader) config.ui.readerToolbarActions else config.ui.toolbarActions
+        val secondActions = currentSecondActions()
         toolbarActionInfoList = iconEnums.toToolbarActionInfoList()
-        secondToolbarActionInfoList = currentSecondActions().toToolbarActionInfoList()
-        hasPageInfoIcon = iconEnums.contains(PageInfo)
+        secondToolbarActionInfoList = secondActions.toToolbarActionInfoList()
+        hasPageInfoIcon = iconEnums.contains(PageInfo) || secondActions.contains(PageInfo)
         shouldShowTabs = config.tab.shouldShowTabBar
 
         composeView.setContent {
@@ -178,9 +179,10 @@ class ComposeToolbarViewController(
             return
         }
 
+        val secondActions = currentSecondActions()
         toolbarActionInfoList = iconEnums.toToolbarActionInfoList()
-        secondToolbarActionInfoList = currentSecondActions().toToolbarActionInfoList()
-        hasPageInfoIcon = iconEnums.contains(PageInfo)
+        secondToolbarActionInfoList = secondActions.toToolbarActionInfoList()
+        hasPageInfoIcon = iconEnums.contains(PageInfo) || secondActions.contains(PageInfo)
         isIncognito = config.isIncognitoMode
         isVertical = config.ui.isVerticalToolbar
         isToolbarOnRight = config.ui.toolbarPosition == info.plateaukao.einkbro.preference.ToolbarPosition.Right

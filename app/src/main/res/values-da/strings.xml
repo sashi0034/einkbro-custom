@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Opdater ikon</string>
+    <string name="toast_favicon_not_found">Intet ikon fundet for dette websted</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -370,6 +372,8 @@
     <string name="setting_summary_external_search_pop">Søg som popup-ordbog (velegnet til læseapps ordbogstilknytning)</string>
     <string name="setting_summary_gemini_key">Indtast Gemini API-nøgle</string>
     <string name="setting_summary_gemini_model_name">Indtast Gemini-modelnavn (standard: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini-transskriptionsmodel</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model til transskription af videoer uden undertekster; skal acceptere videoinput (standard: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Tilgængelige muligheder: tts-1 (standard), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">Standard er gpt-4.1. Indtast andet modelnavn om nødvendigt</string>
     <string name="setting_summary_gpt_prompt_for_tts">Instruktioner når gpt-4o-mini-tts-modellen bruges.</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Andre regler på dette websted</string>
     <string name="site_settings_inherited_from">fra %1$s</string>
     <string name="site_settings_remove_rule">Fjern regel</string>
+    <string name="site_rule_part_off">%1$s (fra)</string>
     <string name="site_settings_reset_to_inherited">Nulstil alt til nedarvet</string>
     <string name="setting_title_site_rules">Konfigurerede websteder</string>
     <string name="setting_summary_site_rules">Gennemse, rediger eller fjern indstillinger pr. websted uden at besøge hvert websted</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Ingen Google OAuth-klient er konfigureret i denne build</string>
     <string name="gemini_transcribing_note">Ingen undertekster fundet. Videoen transskriberes med Gemini… det kan tage et par minutter.</string>
     <string name="video_transcription_failed">Videotransskription mislykkedes: %1$s</string>
+    <string name="page_crashed_reloading">Siden gik ned. Genindlæser…</string>
     <string name="chat_no_web_content">Intet læsbart indhold på denne side at chatte om</string>
     <string name="setting_test_connection">Test forbindelse</string>
     <string name="setting_summary_test_connection">Send en lille testanmodning med nøglen og modellen ovenfor</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Accentfarve til knapper, kanter og dialoger</string>
     <string name="setting_title_border">Kant</string>
     <string name="setting_title_fill">Fyld</string>
+    <string name="invert_color_keep_images">Behold normale billeder</string>
 </resources>

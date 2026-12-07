@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Uppdatera ikon</string>
+    <string name="toast_favicon_not_found">Ingen ikon hittades för den här webbplatsen</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -370,6 +372,8 @@
     <string name="setting_summary_external_search_pop">Sök som popup-ordbok (lämpligt för läsapps ordboksintegration)</string>
     <string name="setting_summary_gemini_key">Ange Gemini API-nyckel</string>
     <string name="setting_summary_gemini_model_name">Ange Gemini-modellnamn (standard: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini-transkriptionsmodell</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Modell för transkribering av videor utan undertexter; måste acceptera videoinmatning (standard: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Tillgängliga alternativ: tts-1 (standard), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">Standard är gpt-4.1. Ange annat modellnamn vid behov</string>
     <string name="setting_summary_gpt_prompt_for_tts">Instruktioner när gpt-4o-mini-tts-modellen används.</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Andra regler på den här webbplatsen</string>
     <string name="site_settings_inherited_from">från %1$s</string>
     <string name="site_settings_remove_rule">Ta bort regel</string>
+    <string name="site_rule_part_off">%1$s (av)</string>
     <string name="site_settings_reset_to_inherited">Återställ allt till ärvt</string>
     <string name="setting_title_site_rules">Konfigurerade webbplatser</string>
     <string name="setting_summary_site_rules">Granska, redigera eller ta bort inställningar per webbplats utan att besöka varje webbplats</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Ingen Google OAuth-klient är konfigurerad i denna build</string>
     <string name="gemini_transcribing_note">Inga undertexter hittades. Videon transkriberas med Gemini… det kan ta några minuter.</string>
     <string name="video_transcription_failed">Videotranskribering misslyckades: %1$s</string>
+    <string name="page_crashed_reloading">Sidan kraschade. Läser in igen…</string>
     <string name="chat_no_web_content">Inget läsbart innehåll på den här sidan att chatta om</string>
     <string name="setting_test_connection">Testa anslutning</string>
     <string name="setting_summary_test_connection">Skickar en liten testförfrågan med nyckeln och modellen ovan</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Accentfärg för knappar, kanter och dialogrutor</string>
     <string name="setting_title_border">Kant</string>
     <string name="setting_title_fill">Fyllning</string>
+    <string name="invert_color_keep_images">Behåll bilder normala</string>
 </resources>

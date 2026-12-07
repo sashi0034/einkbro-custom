@@ -1,11 +1,16 @@
 package info.plateaukao.einkbro.view
 
+import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -57,6 +62,12 @@ object ThemedBorders : KoinComponent {
             else -> palette.background to palette.accent
         }
     }
+
+    /** The theme's accent in the current light/dark/inverted mode. */
+    fun accentArgb(context: Context): Int = baseAndAccent(context).second.toArgb()
+
+    /** The theme's background in the current light/dark/inverted mode. */
+    fun baseArgb(context: Context): Int = baseAndAccent(context).first.toArgb()
 
     /** Accent-tinted fill used for UiFill.TONAL. */
     fun tonalFillArgb(context: Context): Int {
@@ -312,7 +323,9 @@ object ThemedBorders : KoinComponent {
             else -> 0f
         }
         val cornerAllowance = border.frameRadiusDp * 0.3f
-        return context.dp(border.widthDp + extra + cornerAllowance)
+        // breathing room so text/labels never sit right against the frame
+        val breathing = 4f
+        return context.dp(border.widthDp + extra + cornerAllowance + breathing)
     }
 
     private fun withContentPadding(context: Context, drawable: Drawable): Drawable {
@@ -538,8 +551,69 @@ private class PatternBoxDrawable(
 
 /**
  * Applies the themed frame to a framework dialog (AlertDialog etc.) whose
- * XML style would otherwise pin a static black border. Call after create().
+ * XML style would otherwise pin a static black border, strips any chrome the
+ * vendor ROM bakes into the dialog panel, and tints the button bar. Call
+ * after create(). [frame] defaults to the edge-to-edge window panel; pass
+ * [ThemedBorders.dialogFrame] for the 16dp-margin variant.
  */
-fun <T : android.app.Dialog> T.withThemedFrame(): T = apply {
-    window?.setBackgroundDrawable(ThemedBorders.windowPanel(context))
+fun <T : Dialog> T.withThemedFrame(frame: Drawable = ThemedBorders.windowPanel(context)): T = apply {
+    window?.setBackgroundDrawable(frame)
+    withoutVendorPanelBorder()
+    withThemedButtons()
+}
+
+/**
+ * Removes the decoration some vendor ROMs give the framework AlertDialog
+ * panel. Onyx Boox firmware sets alert_dialog_material's parentPanel to a
+ * white, black-stroked rounded shape (its DeviceDefault layout uses a
+ * matching foreground) as an e-ink stand-in for the window shadow; under the
+ * themed window frame that draws a second box inside the border and hides
+ * the frame's fill. Stock Android leaves the panel undecorated, so this is a
+ * no-op there.
+ */
+fun <T : Dialog> T.withoutVendorPanelBorder(): T = apply {
+    if (this !is AlertDialog) return@apply
+    onContentAttached {
+        val panelId = context.resources.getIdentifier("parentPanel", "id", "android")
+        val panel = panelId.takeIf { it != 0 }?.let { findViewById<View>(it) }
+            ?: findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
+        panel?.background = null
+        panel?.foreground = null
+    }
+}
+
+/**
+ * Tints an AlertDialog's button-bar buttons with the theme accent, replacing
+ * MyButtonStyle's static black-on-white look.
+ */
+fun <T : Dialog> T.withThemedButtons(): T = apply {
+    if (this !is AlertDialog) return@apply
+    onContentAttached {
+        val accent = ThemedBorders.accentArgb(context)
+        intArrayOf(
+            DialogInterface.BUTTON_POSITIVE,
+            DialogInterface.BUTTON_NEGATIVE,
+            DialogInterface.BUTTON_NEUTRAL,
+        ).forEach { which -> getButton(which)?.setTextColor(accent) }
+    }
+}
+
+/**
+ * Runs [block] once the dialog's content views exist. They are only
+ * installed during show(), so run when the decor attaches -- rather than via
+ * setOnShowListener, which call sites may already use for their own
+ * purposes -- or immediately if the dialog is already showing.
+ */
+private fun Dialog.onContentAttached(block: () -> Unit) {
+    val decor = window?.decorView ?: return
+    if (decor.isAttachedToWindow) {
+        block()
+    } else {
+        decor.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = block()
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            }
+        )
+    }
 }

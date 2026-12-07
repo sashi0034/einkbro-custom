@@ -17,6 +17,8 @@
     <string name="menu_openFav">Abrir página de inicio</string>
     <string name="menu_openFav_newTab">Abrir página de inicio en nueva pestaña</string>
     <string name="menu_delete">Eliminar</string>
+    <string name="menu_refresh_icon">Actualizar icono</string>
+    <string name="toast_favicon_not_found">No se encontró ningún icono para este sitio</string>
     <string name="menu_edit">Editar</string>
     <string name="menu_closeTab">Cerrar pestaña</string>
     <string name="menu_download">Descargas</string>
@@ -430,6 +432,8 @@
     <string name="setting_summary_other_model_name">Introduce el nombre del modelo para el servidor alternativo</string>
     <string name="setting_title_gemini_model_name">Nombre del modelo Gemini</string>
     <string name="setting_summary_gemini_model_name">Introduce el nombre del modelo Gemini (predeterminado: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Modelo de transcripción de Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Modelo para transcribir vídeos sin subtítulos; debe aceptar entrada de vídeo (predeterminado: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Historial de resultados de IA</string>
     <string name="setting_summary_gpt_query_list">Resultados de consultas de IA guardados</string>
     <string name="select_sentence">Seleccionar oración</string>
@@ -566,6 +570,7 @@
     <string name="site_settings_other_rules">Otras reglas en este sitio</string>
     <string name="site_settings_inherited_from">de %1$s</string>
     <string name="site_settings_remove_rule">Eliminar regla</string>
+    <string name="site_rule_part_off">%1$s (desactivado)</string>
     <string name="site_settings_reset_to_inherited">Restablecer todo a heredado</string>
     <string name="setting_title_site_rules">Sitios configurados</string>
     <string name="setting_summary_site_rules">Revisa, edita o elimina la configuración por sitio sin visitar cada sitio</string>
@@ -582,6 +587,7 @@
     <string name="drive_not_configured">No hay ningún cliente OAuth de Google configurado en esta compilación</string>
     <string name="gemini_transcribing_note">No se encontraron subtítulos. Transcribiendo el vídeo con Gemini… puede tardar unos minutos.</string>
     <string name="video_transcription_failed">Error al transcribir el vídeo: %1$s</string>
+    <string name="page_crashed_reloading">La página falló. Recargando…</string>
     <string name="chat_no_web_content">No hay contenido legible en esta página para chatear</string>
     <string name="setting_test_connection">Probar conexión</string>
     <string name="setting_summary_test_connection">Envía una pequeña solicitud de prueba con la clave y el modelo anteriores</string>
@@ -593,4 +599,5 @@
     <string name="setting_summary_ui_theme">Color de acento para botones, bordes y diálogos</string>
     <string name="setting_title_border">Borde</string>
     <string name="setting_title_fill">Relleno</string>
+    <string name="invert_color_keep_images">Mantener imágenes normales</string>
 </resources>

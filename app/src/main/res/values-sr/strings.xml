@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Osveži ikonu</string>
+    <string name="toast_favicon_not_found">Ikona za ovaj sajt nije pronađena</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -368,6 +370,8 @@
     <string name="setting_summary_external_search_pop">Претрага као искачући речник (за интеграцију са апликацијама за читање)</string>
     <string name="setting_summary_gemini_key">Унесите Gemini API кључ</string>
     <string name="setting_summary_gemini_model_name">Унесите назив Gemini модела (подразумевано: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini модел за транскрипцију</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Модел за транскрипцију видео снимака без титлова; мора да прихвата видео улаз (подразумевано: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Доступне опције: tts-1 (подразумевано), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">Подразумевано gpt-4.1. Унесите други назив модела по потреби</string>
     <string name="setting_summary_gpt_prompt_for_tts">Упутства за модел gpt-4o-mini-tts</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Друга правила на овом сајту</string>
     <string name="site_settings_inherited_from">из %1$s</string>
     <string name="site_settings_remove_rule">Уклони правило</string>
+    <string name="site_rule_part_off">%1$s (искључено)</string>
     <string name="site_settings_reset_to_inherited">Врати све на наслеђено</string>
     <string name="setting_title_site_rules">Подешени сајтови</string>
     <string name="setting_summary_site_rules">Прегледајте, измените или уклоните подешавања по сајту без посете сваком сајту</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">У овој верзији није подешен Google OAuth клијент</string>
     <string name="gemini_transcribing_note">Титлови нису пронађени. Видео се транскрибује помоћу Gemini-ја… то може потрајати неколико минута.</string>
     <string name="video_transcription_failed">Транскрипција видеа није успела: %1$s</string>
+    <string name="page_crashed_reloading">Страница се срушила. Поновно учитавање…</string>
     <string name="chat_no_web_content">Нема читљивог садржаја на овој страници за ћаскање</string>
     <string name="setting_test_connection">Тестирај везу</string>
     <string name="setting_summary_test_connection">Шаље мали тестни захтев са горњим кључем и моделом</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Боја акцента за дугмад, ивице и дијалоге</string>
     <string name="setting_title_border">Ивица</string>
     <string name="setting_title_fill">Испуна</string>
+    <string name="invert_color_keep_images">Задржи нормалне слике</string>
 </resources>

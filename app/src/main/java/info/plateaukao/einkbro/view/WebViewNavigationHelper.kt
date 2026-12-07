@@ -222,13 +222,7 @@ class WebViewNavigationHelper(
         return if (webView.isVerticalRead) {
             webView.width - 40.dp(webView.context)
         } else {
-            val offset = config.touch.pageReservedOffsetInString
-            if (offset.endsWith('%')) {
-                val offsetPercent = offset.take(offset.length - 1).toInt()
-                webView.height - webView.height * offsetPercent / 100
-            } else {
-                webView.height - offset.toInt().dp(webView.context)
-            }
+            webView.height - reservedHeightPx().coerceIn(0, webView.height)
         }
     }
 
@@ -238,16 +232,58 @@ class WebViewNavigationHelper(
      * moved as a fraction of its own height (signed, following the direction).
      */
     private fun jsPageScroll(direction: Int, handler: (Boolean, Double) -> Unit) {
-        val offset = config.touch.pageReservedOffsetInString
-        val offsetPercent = if (offset.endsWith('%')) offset.take(offset.length - 1).toInt() else 0
-        val offsetPx = if (offset.endsWith('%')) 0 else offset.toInt().dp(webView.context)
+        val offset = parsePageReservedOffset()
+        val offsetPercent = when (offset) {
+            is PageReservedOffset.Percent -> offset.value / 100.0
+            is PageReservedOffset.Dp -> 0.0
+        }
+        // JS operates in CSS pixels (= Android dp at 1x zoom), not physical pixels.
+        val offsetCssPx = when (offset) {
+            is PageReservedOffset.Percent -> 0
+            is PageReservedOffset.Dp -> offset.value
+        }
         webView.evaluateJavascript(
-            "window.__einkbroPageScroll && window.__einkbroPageScroll($direction, ${offsetPercent / 100.0}, $offsetPx)"
+            "window.__einkbroPageScroll && window.__einkbroPageScroll($direction, $offsetPercent, $offsetCssPx)"
         ) { result ->
             val text = result?.trim('"').orEmpty()
             val handled = text.startsWith("true")
             val movedRatio = text.substringAfter(':', "").toDoubleOrNull() ?: 0.0
             handler(handled, movedRatio)
+        }
+    }
+
+    private sealed interface PageReservedOffset {
+        data class Percent(val value: Int) : PageReservedOffset
+        data class Dp(val value: Int) : PageReservedOffset
+    }
+
+    private fun currentPageReservedOffset(): String {
+        val pageUrl = webView.currentPageUrl ?: webView.url.orEmpty()
+        return config.getPageReservedOffset(pageUrl)
+    }
+
+    private fun parsePageReservedOffset(offset: String): PageReservedOffset? {
+        val trimmed = offset.trim()
+        return if (trimmed.endsWith('%')) {
+            val percent = trimmed.dropLast(1).toIntOrNull()
+            percent?.let { PageReservedOffset.Percent(it) }
+        } else {
+            val dpValue = trimmed.toIntOrNull()
+            dpValue?.let { PageReservedOffset.Dp(it) }
+        }
+    }
+
+    private fun parsePageReservedOffset(): PageReservedOffset =
+        parsePageReservedOffset(currentPageReservedOffset())
+            ?: parsePageReservedOffset(config.touch.pageReservedOffsetInString)
+            ?: PageReservedOffset.Dp(0)
+
+    private fun reservedHeightPx(): Int {
+        val offset = parsePageReservedOffset()
+        return when {
+            offset is PageReservedOffset.Percent -> webView.height * offset.value / 100
+            offset is PageReservedOffset.Dp -> offset.value.dp(webView.context)
+            else -> 0
         }
     }
 

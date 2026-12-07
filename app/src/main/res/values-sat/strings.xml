@@ -22,6 +22,8 @@
     <string name="menu_openFav">ᱠᱩᱥᱤᱭᱟᱜ ᱡᱷᱤᱡᱽ ᱢᱮ</string>
     <string name="menu_openFav_newTab">ᱠᱩᱥᱤᱭᱟᱜ ᱫᱚ ᱱᱟᱶᱟ ᱴᱮᱵᱽ ᱨᱮ ᱡᱷᱤᱡᱽ ᱢᱮ</string>
     <string name="menu_delete">ᱢᱮᱴᱟᱣ ᱢᱮ</string>
+    <string name="menu_refresh_icon">Refresh icon</string>
+    <string name="toast_favicon_not_found">No icon found for this site</string>
     <string name="menu_edit">ᱥᱟᱯᱲᱟᱣ</string>
     <string name="menu_closeTab">ᱴᱮᱵᱽ ᱵᱚᱸᱫᱚᱭ ᱢᱮ</string>
     <string name="menu_download">ᱰᱟᱩᱱᱞᱚᱰ ᱠᱚ ᱠᱷᱩᱞᱟᱹᱭ ᱢᱮ</string>
@@ -530,6 +532,8 @@
     <string name="setting_summary_external_search_pop">ᱯᱚᱯᱟᱯ ᱥᱟᱵᱫᱠᱳᱥ ᱞᱮᱠᱟᱛᱮ ᱥᱮᱸᱫᱽᱨᱟ ᱢᱮ (ᱯᱟᱲᱦᱟᱣ ᱮᱯ ᱥᱟᱵᱫᱠᱳᱥ ᱞᱟᱹᱜᱤᱫ)</string>
     <string name="setting_summary_gemini_key">Gemini API ᱪᱟᱹᱵᱤ ᱟᱫᱮᱨ ᱢᱮ</string>
     <string name="setting_summary_gemini_model_name">Gemini ᱢᱚᱰᱮᱞ ᱧᱩᱛᱩᱢ ᱟᱫᱮᱨ ᱢᱮ (ᱢᱩᱞ: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini ᱚᱞ ᱨᱩᱣᱟᱹᱲ ᱢᱚᱰᱮᱞ</string>
+    <string name="setting_summary_gemini_transcribe_model_name">ᱥᱟᱵᱴᱟᱭᱴᱚᱞ ᱵᱟᱝ ᱢᱮᱱᱟᱜ ᱣᱤᱰᱤᱭᱚ ᱚᱞ ᱨᱩᱣᱟᱹᱲ ᱞᱟᱹᱜᱤᱫ ᱢᱚᱰᱮᱞ; ᱣᱤᱰᱤᱭᱚ ᱤᱱᱯᱩᱴ ᱦᱟᱛᱟᱣ ᱞᱟᱹᱠᱛᱤ (ᱰᱤᱯᱷᱚᱞᱴ: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">ᱵᱤᱠᱚᱞᱯ: tts-1 (ᱢᱩᱞ), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_prompt_for_tts">gpt-4o-mini-tts ᱢᱚᱰᱮᱞ ᱵᱮᱵᱷᱟᱨ ᱚᱠᱛᱚ ᱱᱤᱨᱫᱮᱥ</string>
     <string name="setting_summary_gpt_query_list">ᱥᱟᱧᱪᱟᱣ ᱟᱠᱟᱱ AI ᱥᱮᱸᱫᱽᱨᱟ ᱛᱮᱞᱟ</string>
@@ -607,6 +611,7 @@
     <string name="site_settings_other_rules">Other rules on this site</string>
     <string name="site_settings_inherited_from">from %1$s</string>
     <string name="site_settings_remove_rule">Remove Rule</string>
+    <string name="site_rule_part_off">%1$s (ᱵᱚᱸᱫ)</string>
     <string name="site_settings_reset_to_inherited">Reset All to Inherited</string>
     <string name="setting_title_site_rules">Configured sites</string>
     <string name="setting_summary_site_rules">Review, edit or remove per-site settings without visiting each site</string>
@@ -623,10 +628,12 @@
     <string name="drive_not_configured">ᱱᱚᱶᱟ ᱵᱤᱞᱰ ᱨᱮ Google OAuth ᱠᱞᱟᱭᱮᱱᱴ ᱵᱟᱹᱱᱩᱜᱼᱟ</string>
     <string name="gemini_transcribing_note">ᱥᱟᱵᱴᱟᱭᱴᱚᱞ ᱵᱟᱝ ᱧᱟᱢ ᱟᱠᱟᱱᱟ ᱾ Gemini ᱥᱟᱶᱛᱮ ᱵᱷᱤᱰᱤᱭᱚ ᱛᱨᱟᱱᱥᱠᱨᱤᱯᱴ ᱦᱩᱭᱩᱜ ᱠᱟᱱᱟ… ᱱᱚᱶᱟ ᱨᱮ ᱛᱷᱚᱲᱟ ᱢᱤᱱᱤᱴ ᱞᱟᱜᱟᱣ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ ᱾</string>
     <string name="video_transcription_failed">ᱵᱷᱤᱰᱤᱭᱚ ᱛᱨᱟᱱᱥᱠᱨᱤᱯᱴ ᱵᱟᱝ ᱦᱩᱭ ᱞᱮᱱᱟ: %1$s</string>
+    <string name="page_crashed_reloading">ᱥᱟᱦᱴᱟ ᱨᱟᱹᱯᱩᱫ ᱮᱱᱟ᱾ ᱫᱚᱦᱲᱟ ᱞᱟᱫᱮ ᱠᱟᱱᱟ…</string>
     <string name="chat_no_web_content">ᱱᱚᱶᱟ ᱥᱟᱦᱴᱟ ᱨᱮ ᱜᱟᱞᱢᱟᱨᱟᱣ ᱞᱟᱹᱜᱤᱫ ᱯᱟᱲᱦᱟᱣ ᱡᱤᱱᱤᱥ ᱵᱟᱹᱱᱩᱜᱼᱟ</string>
     <string name="setting_test_connection">ᱡᱩᱲᱟᱹᱣ ᱵᱤᱰᱟᱹᱣ</string>
     <string name="setting_summary_test_connection">ᱪᱮᱛᱟᱱ ᱨᱮᱭᱟᱜ ᱠᱟᱹᱴᱷᱤ ᱟᱨ ᱢᱚᱰᱮᱞ ᱥᱟᱶ ᱦᱩᱰᱤᱧ ᱵᱤᱰᱟᱹᱣ ᱱᱮᱦᱚᱨ ᱠᱩᱞᱢᱮ</string>
     <string name="test_connection_testing">ᱵᱤᱰᱟᱹᱣᱚᱜ ᱠᱟᱱᱟ…</string>
     <string name="test_connection_success">ᱡᱩᱲᱟᱹᱣ ᱴᱷᱤᱠ (%1$s)</string>
     <string name="test_connection_failed">ᱡᱩᱲᱟᱹᱣ ᱵᱟᱝ ᱦᱩᱭ ᱞᱮᱱᱟ: %1$s</string>
+    <string name="invert_color_keep_images">ᱪᱤᱛᱟᱹᱨ ᱠᱚ ᱥᱟᱫᱷᱟᱨᱚᱱ ᱫᱚᱦᱚᱭ ᱢᱮ</string>
 </resources>

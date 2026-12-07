@@ -7,9 +7,11 @@ import android.graphics.Point
 import android.net.Uri
 import android.os.SystemClock
 import android.print.PrintDocumentAdapter
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -35,12 +37,12 @@ import info.plateaukao.einkbro.caption.CaptionFetchResult
 import info.plateaukao.einkbro.caption.DualCaptionProcessor
 import info.plateaukao.einkbro.caption.YouTubeCaptionFetcher
 import info.plateaukao.einkbro.database.BookmarkManager
-import info.plateaukao.einkbro.database.FaviconInfo
 import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.BookmarkRenderer
 import info.plateaukao.einkbro.unit.BrowserUnit
+import info.plateaukao.einkbro.unit.FaviconFetcher
 import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.ViewUnit
@@ -49,14 +51,15 @@ import info.plateaukao.einkbro.util.PdfDocumentAdapter
 import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 
 
@@ -66,7 +69,9 @@ open class EBWebView(
     var webViewCallback: WebViewCallback?,
 ) : WebView(context), AlbumController, KoinComponent {
     private var onScrollChangeListener: OnScrollChangeListener? = null
-    override val album: Album = Album(this, webViewCallback as? AlbumCallback)
+    // var: a lazily restored tab hands its Album over so the tab keeps its
+    // identity in the list when the real WebView is created on activation
+    override var album: Album = Album(this, webViewCallback as? AlbumCallback)
     internal val webViewClient: EBWebViewClient
     private val webChromeClient: EBWebChromeClient
     private val downloadListener by lazy { EBDownloadListener(this) }
@@ -94,6 +99,13 @@ open class EBWebView(
     private val javascript: Javascript by inject()
     private val cookie: Cookie by inject()
     private val coroutineScope: CoroutineScope by inject()
+    private val faviconFetcher: FaviconFetcher by inject()
+    private val userScriptManager: info.plateaukao.einkbro.userscript.UserScriptManager by inject()
+
+    /** Attached only when an enabled userscript declares a native API grant. */
+    var userScriptBridge: info.plateaukao.einkbro.browser.UserScriptBridge? = null
+        private set
+    private lateinit var userScriptBridgeJob: Job
 
     // Helpers for delegated concerns
     val readerHelper = WebViewReaderHelper(this, config)
@@ -111,14 +123,16 @@ open class EBWebView(
         set(value) {
             field = value
             navigationHelper.onPageTurn = { isVerticalLine, offsetPx ->
-                if (offsetPx == null) {
-                    value?.clear()
-                } else {
-                    value?.show(
-                        if (isVerticalLine) PageTurnMarkerView.Axis.Vertical
-                        else PageTurnMarkerView.Axis.Horizontal,
-                        offsetPx,
-                    )
+                if (isForeground) {
+                    if (offsetPx == null) {
+                        value?.clear()
+                    } else {
+                        value?.show(
+                            if (isVerticalLine) PageTurnMarkerView.Axis.Vertical
+                            else PageTurnMarkerView.Axis.Horizontal,
+                            offsetPx,
+                        )
+                    }
                 }
             }
         }
@@ -171,6 +185,11 @@ open class EBWebView(
 
     private var isForeground = false
 
+    // Last --top-inset (CSS px) applied to a start page loaded in this WebView,
+    // so switching between multiple start-page tabs after toggling top chrome
+    // still updates tabs whose inset went stale while in the background.
+    var lastStartPageCssTopInset: Int? = null
+
     // Inner scrollable container state, updated via JsWebInterface callback.
     @Volatile
     var isInnerScrollAtTop: Boolean = true
@@ -211,9 +230,26 @@ open class EBWebView(
     private var ebookTouchMoved = false
     private var ebookTouchMulti = false
     internal var ebookTouchTemporarilyDisabled = false
+    private var mouseLongPressHandled = false
 
     @SuppressLint("ClickableViewAccessibility")
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Chromium selects with a mouse without starting Android's touch ActionMode.
+        // Keep native click/drag selection, and show our menu once the button is up.
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) mouseLongPressHandled = false
+            if (event.actionMasked == MotionEvent.ACTION_UP && mouseLongPressHandled) {
+                mouseLongPressHandled = false
+                return true
+            }
+            val handled = super.dispatchTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                postOnAnimation {
+                    if (!isWebViewDestroyed) (webViewCallback as? InputController)?.onMouseSelection(this)
+                }
+            }
+            return handled
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             wasAtTopOnTouchStart = scrollY == 0 && isInnerScrollAtTop
         }
@@ -303,7 +339,7 @@ open class EBWebView(
      * page some other way. Re-enabling fading also hides the bar immediately.
      */
     fun clearPageTurnMarks() {
-        pageTurnMarker?.clear()
+        if (isForeground) pageTurnMarker?.clear()
         isScrollbarFadingEnabled = true
     }
 
@@ -339,6 +375,19 @@ open class EBWebView(
         }
     }
 
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
+            clearPageTurnMarks()
+        }
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
+            event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS &&
+            event.actionButton == MotionEvent.BUTTON_SECONDARY
+        ) {
+            (webViewCallback as? InputController)?.onMouseContextClick(this, event)
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
     private fun sendCancelEvent(upEvent: MotionEvent) {
         val cancelEvent = MotionEvent.obtain(upEvent)
         cancelEvent.action = MotionEvent.ACTION_CANCEL
@@ -348,7 +397,7 @@ open class EBWebView(
 
     override fun onScrollChanged(l: Int, t: Int, old_l: Int, old_t: Int) {
         super.onScrollChanged(l, t, old_l, old_t)
-        if (l != old_l || t != old_t) pageTurnMarker?.clear()
+        if ((l != old_l || t != old_t) && isForeground) pageTurnMarker?.clear()
         onScrollChangeListener?.onScrollChange(t, old_t)
     }
 
@@ -364,9 +413,10 @@ open class EBWebView(
     fun updateReaderSettingsStyle() = readerHelper.updateReaderSettingsStyle()
 
     private fun resetState(partial: Boolean = false) {
-        // The seam belongs to the outgoing document; a new page has no history
-        // of where the last screen ended.
-        pageTurnMarker?.clear()
+        // The seam and pinned scrollbar belong to the outgoing document; a new
+        // page has no history of where the last screen ended.
+        clearPageTurnMarks()
+        lastStartPageCssTopInset = null
         errorPageUrl = null
         dualCaption = null
         isTranslatePage = false
@@ -463,7 +513,7 @@ open class EBWebView(
         isForeground = false
         webViewClient =
             EBWebViewClient(this) { title, url -> webViewCallback?.addHistory(title, url) }
-        webChromeClient = EBWebChromeClient(this, { setAlbumCoverAndSyncDb(it) }, webViewCallback as? WebChromeCallback)
+        webChromeClient = EBWebChromeClient(this, { onChromiumFavicon(it) }, webViewCallback as? WebChromeCallback)
         clickHandler = EBClickHandler { msg, event ->
             (webViewCallback as? InputController)?.onLongPress(msg, event)
         }
@@ -482,23 +532,46 @@ open class EBWebView(
         setWebChromeClient(webChromeClient)
         setDownloadListener(downloadListener)
 
-        configApplier.updateDarkMode()
+        configApplier.updateDarkMode(url)
         setupJsWebInterface()
     }
 
     /**
-     * The GM_* native bridge. It is attached to every page (a WebView interface
-     * cannot be scoped to a single origin), so it hands out no capability without a
-     * per-injection token that only the injected userscript shim holds. Kept as a
-     * property so the WebViewClient can mint/clear those tokens per navigation.
+     * The `androidApp` bridge. Retained so a translation session can be opened/closed on
+     * it: [JsWebInterface.getTranslation] is the only page-reachable method that spends
+     * the user's translation/LLM key, and it is gated on a token minted here.
      */
-    lateinit var userScriptBridge: info.plateaukao.einkbro.browser.UserScriptBridge
+    lateinit var jsWebInterface: JsWebInterface
         private set
 
+    /** Mint a translation-session token so the injected monitor may call getTranslation. */
+    fun beginTranslationSession(): String = jsWebInterface.beginTranslationSession()
+
+    /** End the translation session; further getTranslation calls are rejected. */
+    fun endTranslationSession() {
+        if (::jsWebInterface.isInitialized) jsWebInterface.endTranslationSession()
+    }
+
     private fun setupJsWebInterface() {
-        addJavascriptInterface(JsWebInterface(this, webViewCallback as? JsBrowserCallback), "androidApp")
-        userScriptBridge = info.plateaukao.einkbro.browser.UserScriptBridge(this)
-        addJavascriptInterface(userScriptBridge, "einkbroGM")
+        jsWebInterface = JsWebInterface(this, webViewCallback as? JsBrowserCallback)
+        addJavascriptInterface(jsWebInterface, "androidApp")
+        userScriptBridgeJob = coroutineScope.launch(
+            Dispatchers.Main.immediate, start = CoroutineStart.UNDISPATCHED,
+        ) {
+            userScriptManager.hasNativeScripts.collect { enabled ->
+                if (enabled && userScriptBridge == null) {
+                    userScriptBridge = info.plateaukao.einkbro.browser.UserScriptBridge(this@EBWebView)
+                    addJavascriptInterface(userScriptBridge!!, "einkbroGM")
+                } else if (!enabled && userScriptBridge != null) {
+                    // WebView removes the JS object on the next page load. Revoke its
+                    // capabilities now so an already-loaded page cannot keep using it.
+                    userScriptBridge?.clearTokens()
+                    removeJavascriptInterface("einkbroGM")
+                    userScriptBridge = null
+                    userScriptMenuCommands.clear()
+                }
+            }
+        }
         addJavascriptInterface(
             info.plateaukao.einkbro.browser.StartPageBridge(this),
             "einkbroStartPage",
@@ -517,6 +590,16 @@ open class EBWebView(
 
     /** Menu commands registered via GM_registerMenuCommand on the current page (caption to fnId). */
     val userScriptMenuCommands = LinkedHashMap<String, String>()
+
+    // Guards work that should run once per document even though onPageFinished
+    // can fire 4-5 times for one page (redirects, hash navigations, SPA
+    // re-commits — see WebContentPostProcessor). Cleared by the client when
+    // the document actually changes, alongside the userscript registry.
+    val perDocumentOnceKeys = mutableSetOf<String>()
+
+    fun oncePerDocument(key: String, block: () -> Unit) {
+        if (perDocumentOnceKeys.add(key)) block()
+    }
 
     fun registerUserScriptMenuCommand(caption: String, fnId: String) {
         userScriptMenuCommands[caption] = fnId
@@ -543,6 +626,7 @@ open class EBWebView(
         url?.let {
             settings.javaScriptEnabled = isJavascriptEnabled(it)
             toggleCookieSupport(shouldAcceptCookies(it))
+            configApplier.updateDarkMode(it)
         }
     }
 
@@ -555,12 +639,22 @@ open class EBWebView(
      */
     fun applySiteOverrides(url: String) {
         settings.javaScriptEnabled = isJavascriptEnabled(url)
+        applyImagePolicy(url)
         toggleCookieSupport(shouldAcceptCookies(url))
         if (!shouldUseReaderFont()) {
             settings.textZoom = config.getFontSize(url)
         }
+        configApplier.updateDarkMode(url)
         updateCssStyle()
         ViewUnit.invertColor(this, config.hasInvertedColor(url))
+    }
+
+    /** Per-site image switch first, then the global Images setting (issue #634). */
+    fun applyImagePolicy(url: String) {
+        // Image requests are intercepted by EBWebViewClient and answered with a
+        // transparent local image when disabled. Do not let Chromium block them first,
+        // or it renders its non-customizable broken-image indicator.
+        settings.blockNetworkImage = false
     }
 
     // Per-site override first, then the global setting widened by the whitelist.
@@ -615,15 +709,19 @@ open class EBWebView(
         }
 
         resetState()
+        currentPageUrl = url
 
         bookmarkManager.findFaviconBitmapBy(url)?.let {
             setAlbumCover(it)
         }
 
         settings.javaScriptEnabled = isJavascriptEnabled(url)
+        applyImagePolicy(url)
         toggleCookieSupport(shouldAcceptCookies(url))
+        configApplier.updateDarkMode(url)
         applyDesktopMode(url)
 
+        pendingRequestedHost = Uri.parse(url).host
         super.loadUrl(url, additionalHttpHeaders)
     }
 
@@ -669,10 +767,15 @@ open class EBWebView(
         }
 
         settings.javaScriptEnabled = isJavascriptEnabled(url)
+        applyImagePolicy(strippedUrl)
         toggleCookieSupport(shouldAcceptCookies(url))
+        configApplier.updateDarkMode(strippedUrl)
         applyDesktopMode(url)
 
-        super.loadUrl(BrowserUnit.queryWrapper(context, strippedUrl), requestHeaders)
+        val finalUrl = BrowserUnit.queryWrapper(context, strippedUrl)
+        currentPageUrl = finalUrl
+        pendingRequestedHost = Uri.parse(finalUrl).host
+        super.loadUrl(finalUrl, requestHeaders)
     }
 
     fun setAlbumCover(bitmap: Bitmap) = album.setAlbumCover(bitmap)
@@ -724,20 +827,72 @@ open class EBWebView(
         chatWebInterface?.runAgentTurn(prompt)
     }
 
-    private fun setAlbumCoverAndSyncDb(bitmap: Bitmap) {
-        setAlbumCover(bitmap)
+    // Host of the last committed document, and the host whose icon the tab cover
+    // was last set from a verified fetch (see FaviconFetcher).
+    private var committedHost: String? = null
+    private var verifiedCoverHost: String? = null
 
-        if (originalUrl == null) return
-        val host = Uri.parse(originalUrl).host ?: return
-        coroutineScope.launch {
-            bookmarkManager.insertFavicon(FaviconInfo(domain = host, bitmap.convertBytes()))
-        }
+    // Host the user actually asked for (loadUrl), pending until its document
+    // commits; when that commit lands on a different host — a cross-host redirect
+    // (threads.net -> threads.com) — the requested host is kept so the favicon is
+    // stored under it too, keeping icons on bookmarks that point at the old host.
+    private var pendingRequestedHost: String? = null
+    private var redirectedFromHost: String? = null
+
+    /**
+     * Chromium's onReceivedIcon bitmap is display-only. It is never persisted:
+     * Chromium doesn't say which page the icon belongs to, and late deliveries
+     * after a navigation (never cancelled) used to be stored under the new page's
+     * host. Once this page's icon has been verified, late bitmaps are ignored too.
+     */
+    private fun onChromiumFavicon(bitmap: Bitmap) {
+        if (verifiedCoverHost != null && verifiedCoverHost == committedHost) return
+        setAlbumCover(bitmap)
     }
 
-    private fun Bitmap.convertBytes(): ByteArray {
-        val stream = ByteArrayOutputStream()
-        this.compress(Bitmap.CompressFormat.PNG, 0, stream)
-        return stream.toByteArray()
+    /**
+     * A document committed (doUpdateVisitedHistory). Crossing to another host
+     * drops the previous site's icon from the tab: the cover becomes that host's
+     * stored icon, or nothing, instead of lingering when the new page has none.
+     */
+    fun onDocumentCommitted(url: String) {
+        val host = Uri.parse(url).host
+        val requested = pendingRequestedHost
+        pendingRequestedHost = null
+        if (host == committedHost) return
+        // A loadUrl that committed on another host was redirected; commits without
+        // a pending request (link clicks, SPA routing) carry no alias.
+        redirectedFromHost = requested?.takeIf { it != host }
+        committedHost = host
+        verifiedCoverHost = null
+        album.setAlbumCover(host?.let { bookmarkManager.findFaviconBitmapBy(url) })
+    }
+
+    /**
+     * Fetches and stores the finished page's own favicon. The document reports its
+     * hostname alongside its icon links, so the icon is keyed by the page it came
+     * from — the association WebView's onReceivedIcon cannot provide.
+     */
+    fun probeFavicon(pageUrl: String) {
+        if (!pageUrl.startsWith("http") || isAIPage || errorPageUrl != null) return
+        val host = Uri.parse(pageUrl).host ?: return
+        val aliasHost = redirectedFromHost?.takeIf { !faviconFetcher.isHandled(it) }
+        if (faviconFetcher.isHandled(host) && aliasHost == null) return
+        evaluateJsFile("favicon_probe.js", withPrefix = false) { result ->
+            val probe = FaviconFetcher.parseProbe(result)
+            // No probe (JS unavailable) still gets the /favicon.ico fallback; a probe
+            // from a different document than the one that finished is not trusted.
+            if (probe != null && probe.host != host) return@evaluateJsFile
+            val candidates = probe?.candidates.orEmpty()
+            coroutineScope.launch(Dispatchers.IO) {
+                val bitmap = faviconFetcher.storeForPage(host, pageUrl, candidates, aliasHost)
+                withContext(Dispatchers.Main) {
+                    if (isWebViewDestroyed || Uri.parse(url.orEmpty()).host != host) return@withContext
+                    verifiedCoverHost = host
+                    if (bitmap != null) setAlbumCover(bitmap)
+                }
+            }
+        }
     }
 
 
@@ -808,8 +963,28 @@ open class EBWebView(
     var isWebViewDestroyed = false
         private set
 
+    /** Pauses every playing media element on the page. */
+    fun pauseMediaPlayback() = evaluateJsFile("pause_media.js", withPrefix = false)
+
+    /**
+     * Called by EBWebViewClient once the renderer process is gone. WebView forbids
+     * any further use of this instance, so hand it to the host to swap out; a
+     * WebView without a host (second pane, previews) is detached and destroyed.
+     */
+    fun handleRenderProcessGone() {
+        val callback = webViewCallback
+        if (callback != null) {
+            callback.onRenderProcessGone(this)
+        } else {
+            (parent as? ViewGroup)?.removeView(this)
+            destroy()
+        }
+    }
+
     override fun destroy() {
         isWebViewDestroyed = true
+        userScriptBridgeJob.cancel()
+        userScriptBridge?.clearTokens()
         chatWebInterface?.disposeAgent()
         stopLoading()
         onPause()
@@ -831,6 +1006,13 @@ open class EBWebView(
         get() = progress >= BrowserUnit.PROGRESS_MAX
 
     fun onLongPress(event: MotionEvent) {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE) && event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) {
+            mouseLongPressHandled = true
+            // Cancel the pending native click so releasing over a link cannot navigate.
+            sendCancelEvent(event)
+            (webViewCallback as? InputController)?.onMouseContextClick(this, event, selectText = true)
+            return
+        }
         val click = clickHandler.obtainMessage()
         clickHandler.currentMotionEvent = MotionEvent.obtain(event)
         click.target = clickHandler
@@ -922,12 +1104,18 @@ open class EBWebView(
         if (videoId == noCaptionVideoId) return
         // Callers with a dialog pass their own notice; everyone else at least gets a
         // toast, because the Gemini fallback can take minutes with no other feedback.
-        val notify = onGeminiTranscribe
-            ?: { EBToast.show(context, R.string.gemini_transcribing_note) }
+        val notify: () -> Unit = {
+            // Gemini reads the video from its YouTube URL, not from the player, so
+            // stop playback for the wait: a live decoder is what tips a 2 GB
+            // e-reader into the OOM kill that takes the renderer with it.
+            pauseMediaPlayback()
+            if (onGeminiTranscribe != null) onGeminiTranscribe()
+            else EBToast.show(context, R.string.gemini_transcribing_note)
+        }
         // The full transcript is always fetched; this outer timeout only guards
-        // against a hung network. Sized above the Gemini fallback's 5-minute read
+        // against a hung network. Sized above the Gemini fallback's 10-minute read
         // timeout; on expiry getRawText falls back to page text.
-        val result = withTimeoutOrNull(360_000) {
+        val result = withTimeoutOrNull(660_000) {
             YouTubeCaptionFetcher().fetchCaption(pageUrl, notify)
         } ?: CaptionFetchResult.Failed("timeout", transient = true)
         when (result) {
@@ -1023,6 +1211,8 @@ open class EBWebView(
         jsBridge.highlightTextSelection(highlightStyle)
 
     suspend fun getSelectedText(): String = jsBridge.getSelectedText()
+
+    suspend fun isEditingText(): Boolean = jsBridge.isEditingText()
 
     fun selectSentence(point: Point) = jsBridge.selectSentence(point)
 

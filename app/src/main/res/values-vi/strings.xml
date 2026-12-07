@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Làm mới biểu tượng</string>
+    <string name="toast_favicon_not_found">Không tìm thấy biểu tượng cho trang web này</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -371,6 +373,8 @@
     <string name="setting_summary_external_search_pop">Tìm kiếm dưới dạng từ điển bật lên (phù hợp để tích hợp từ điển ứng dụng đọc)</string>
     <string name="setting_summary_gemini_key">Nhập khóa API Gemini</string>
     <string name="setting_summary_gemini_model_name">Nhập tên mô hình Gemini (mặc định: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Mô hình chép lời Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Mô hình dùng để chép lời video không có phụ đề; phải hỗ trợ đầu vào video (mặc định: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Tùy chọn: tts-1 (mặc định), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">Mặc định là gpt-4.1. Nhập tên mô hình khác nếu cần</string>
     <string name="setting_summary_gpt_prompt_for_tts">Hướng dẫn khi dùng mô hình gpt-4o-mini-tts</string>
@@ -564,6 +568,7 @@
     <string name="site_settings_other_rules">Quy tắc khác trên trang này</string>
     <string name="site_settings_inherited_from">từ %1$s</string>
     <string name="site_settings_remove_rule">Xóa quy tắc</string>
+    <string name="site_rule_part_off">%1$s (tắt)</string>
     <string name="site_settings_reset_to_inherited">Đặt lại tất cả về kế thừa</string>
     <string name="setting_title_site_rules">Trang đã cấu hình</string>
     <string name="setting_summary_site_rules">Xem, sửa hoặc xóa cài đặt theo trang mà không cần truy cập từng trang</string>
@@ -580,6 +585,7 @@
     <string name="drive_not_configured">Bản dựng này chưa được cấu hình ứng dụng khách Google OAuth</string>
     <string name="gemini_transcribing_note">Không tìm thấy phụ đề. Đang chép lời video bằng Gemini… quá trình này có thể mất vài phút.</string>
     <string name="video_transcription_failed">Phiên âm video thất bại: %1$s</string>
+    <string name="page_crashed_reloading">Trang bị lỗi. Đang tải lại…</string>
     <string name="chat_no_web_content">Không có nội dung đọc được trên trang này để trò chuyện</string>
     <string name="setting_test_connection">Kiểm tra kết nối</string>
     <string name="setting_summary_test_connection">Gửi một yêu cầu kiểm tra nhỏ với khóa và mô hình ở trên</string>
@@ -591,4 +597,5 @@
     <string name="setting_summary_ui_theme">Màu nhấn cho nút, viền và hộp thoại</string>
     <string name="setting_title_border">Viền</string>
     <string name="setting_title_fill">Tô màu</string>
+    <string name="invert_color_keep_images">Giữ nguyên màu hình ảnh</string>
 </resources>

@@ -23,6 +23,7 @@ import android.view.KeyEvent
 import android.view.KeyEvent.ACTION_DOWN
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.View.GONE
 import android.view.View.VISIBLE
 import android.webkit.ValueCallback
@@ -175,7 +176,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private var mainContentLayout: FrameLayout
         get() = browserState.mainContentLayout
         set(value) { browserState.mainContentLayout = value }
-    private var progressBar: ProgressBar
+    private var progressBar: CenterExpandProgressBar
         get() = browserState.progressBar
         set(value) { browserState.progressBar = value }
     private var progressBarVertical: CenterExpandProgressBar
@@ -190,12 +191,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private val gestureHandler: GestureHandler by lazy { GestureHandler { dispatch(it) } }
     private val toolbarActionHandler: ToolbarActionHandler by lazy { ToolbarActionHandler(this) { dispatch(it) } }
     private val menuActionHandler: MenuActionHandler by lazy { MenuActionHandler(this, { dispatch(it) }) { ebWebView } }
-    private var isExternalSearchWebViewCreated = false
-    private val externalSearchWebView: WebView by lazy {
-        isExternalSearchWebViewCreated = true
-        BrowserUnit.createNaverDictWebView(this)
-    }
-
     private val displayConfigDelegate: DisplayConfigDelegate by lazy {
         DisplayConfigDelegate(
             activity = this,
@@ -300,6 +295,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             addAlbumAction = { title, url, foreground, lazyLoad ->
                 addAlbum(title, url, foreground, lazyLoad = lazyLoad)
             },
+            addRestoredTab = { title, url -> tabManager.addRestoredTab(title, url) },
             updateAlbum = { url -> updateAlbum(url) },
             showAlbum = { controller -> showAlbum(controller) },
             getUrlMatchedBrowser = { url -> tabManager.getUrlMatchedBrowser(url) },
@@ -347,7 +343,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             translationViewModel = translationViewModel,
             actionModeMenuViewModel = actionModeMenuViewModel,
             focusedWebViewProvider = { getFocusedWebView() },
-            externalSearchWebViewProvider = { externalSearchWebView },
             twoPaneControllerProvider = { twoPaneController },
             isTwoPaneControllerInitialized = { isTwoPaneControllerInitialized() },
             maybeInitTwoPaneController = { maybeInitTwoPaneController() },
@@ -532,6 +527,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         is BrowserAction.ShowFontBoldnessDialog -> showFontBoldnessDialog()
         is BrowserAction.ShowReaderSettingsDialog -> displayConfigDelegate.showReaderSettingsDialog()
         is BrowserAction.InvertColors -> invertColors()
+        is BrowserAction.ShowInvertColorDialog -> displayConfigDelegate.showInvertColorDialog()
         is BrowserAction.ShowOverview -> showOverview()
         is BrowserAction.ToggleFullscreen -> toggleFullscreen()
         is BrowserAction.ToggleSplitScreen -> toggleSplitScreen(action.url)
@@ -599,7 +595,10 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         // toolbar icon has to be told to re-read it.
         composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
     }
-    override fun toggleVerticalRead() = ebWebView.toggleVerticalRead()
+    override fun toggleVerticalRead() {
+        ebWebView.toggleVerticalRead()
+        composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
+    }
     override fun toggleAudioOnlyMode() = ebWebView.toggleAudioOnlyMode()
     override fun updatePageInfo(info: String) {
         composeToolbarViewController.updatePageInfo(info)
@@ -653,6 +652,14 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun handleKeyEvent(event: KeyEvent): Boolean = keyHandler.handleKeyEvent(event)
     override fun focusOnInput() = inputBarDelegate.focusOnInput()
 
+    override fun onRenderProcessGone(webView: EBWebView) {
+        // Not a tab (AI link preview, tool WebView, ...): nothing to rebuild.
+        if (!tabManager.recoverCrashedTab(webView)) {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.destroy()
+        }
+    }
+
     override fun summarizeContent() = aiChatDelegate.summarizeContent()
     override fun chatWithWeb(useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) = aiChatDelegate.chatWithWeb(useSplitScreen, content, runWithAction)
     override fun showPageAiActionMenu() = aiChatDelegate.showPageAiActionMenu()
@@ -664,6 +671,13 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private fun runCustomTask(prompt: String) = taskMenuDelegate.runCustomTask(prompt)
 
     override fun updateSelectionRect(left: Float, top: Float, right: Float, bottom: Float) = actionModeDelegate.updateSelectionRect(left, top, right, bottom)
+
+    override fun onMouseSelection(webView: EBWebView) = actionModeDelegate.onMouseSelection(webView)
+
+    override fun onMouseContextClick(webView: EBWebView, event: MotionEvent, selectText: Boolean) =
+        contextMenuDelegate.onMouseContextClick(webView, event, selectText) {
+            actionModeDelegate.onMouseSelection(webView)
+        }
     override fun isActionModeActive(): Boolean = actionModeDelegate.isActionModeActive()
     override fun dismissActionMode() = actionModeDelegate.dismissActionMode()
 
@@ -787,7 +801,8 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun showMenuDialog() = MenuDialogFragment(
         ebWebView.url.orEmpty(), ttsViewModel.isReading(), ebWebView.isAudioOnlyMode,
         ebWebView.hasVideo, config.touch.enableTouchTurn,
-        { menuActionHandler.handle(it) }, { menuActionHandler.handleLongClick(it) }
+        { menuActionHandler.handle(it) }, { menuActionHandler.handleLongClick(it) },
+        onHideToolbar = if (browserState.isWebApp) ({ if (binding.appBar.isVisible) toggleFullscreen() }) else null,
     ).show(supportFragmentManager, "menu_dialog")
 
     private val siteSettingsLauncher = registerForActivityResult(
@@ -927,6 +942,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         // Clear stale album entries so initSavedTabs() doesn't append duplicates
         albumViewModel.clearAlbums();
 
+        statusbarViewController
         dispatchIntent(intent)
         intentDispatchDelegate.shouldLoadTabState = false
 
@@ -941,8 +957,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
         if (config.ui.hideStatusbar) fullscreenDelegate.hideStatusBar()
 
-        // Initialize statusbar controller; show it when toolbar is configured hidden at launch
-        statusbarViewController
+        // Show the info bar when toolbar is configured hidden at launch.
         if (config.ui.shouldHideToolbar) statusbarViewController.show()
 
         chromeSetupDelegate.handleWindowInsets()
@@ -981,7 +996,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         displayConfigDelegate.onResume()
         if (config.restartChanged) { config.restartChanged = false; dialogManager.showRestartConfirmDialog() }
         statusbarViewController.refresh()
-        if (!binding.appBar.isVisible) statusbarViewController.show() else statusbarViewController.hide()
+        if (!binding.appBar.isVisible && !browserState.isWebApp) statusbarViewController.show() else statusbarViewController.hide()
         updateTitle()
         disablePendingTransitions()
         if (config.display.customFontChanged && (config.display.fontType == FontType.CUSTOM || config.display.readerFontType == FontType.CUSTOM)) {
@@ -1035,7 +1050,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         if (config.clearWhenQuit && shouldRunClearService) startService(Intent(this, ClearService::class.java))
         browserContainer.clear()
         if (isTwoPaneControllerInitialized()) twoPaneController.destroy()
-        if (isExternalSearchWebViewCreated) externalSearchWebView.destroy()
         unregisterReceiver(downloadReceiver)
         config.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
         chromeSetupDelegate.dispose()
@@ -1179,6 +1193,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
                 statusbarViewController.refresh()
                 if (!binding.appBar.isVisible && config.ui.statusbarEnabled) statusbarViewController.show()
                 else statusbarViewController.hide()
+                chromeSetupDelegate.updateTopInsetForPage()
             }
             UiConfig.K_TOOLBAR_ICONS_FOR_LARGE, UiConfig.K_TOOLBAR_ICONS,
             UiConfig.K_SECOND_TOOLBAR_ICONS, UiConfig.K_SECOND_TOOLBAR_ICONS_FOR_LARGE,
@@ -1188,6 +1203,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             UiConfig.K_SECOND_TOOLBAR_ENABLED -> {
                 composeToolbarViewController.updateIcons()
                 ViewUnit.updateAppbarPosition(binding)
+                chromeSetupDelegate.updateTopInsetForPage()
             }
             TabConfig.K_SHOW_TAB_BAR -> {
                 composeToolbarViewController.showTabbar(config.tab.shouldShowTabBar)
@@ -1195,10 +1211,12 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
                 // toggling the setting has to re-run the constraints that show it and
                 // push the content down.
                 ViewUnit.updateAppbarPosition(binding)
+                chromeSetupDelegate.updateTopInsetForPage()
             }
             TabConfig.K_SIDE_TAB_BAR_ON_TOP -> {
                 composeToolbarViewController.updateIcons()
                 ViewUnit.updateAppbarPosition(binding)
+                chromeSetupDelegate.updateTopInsetForPage()
             }
             DisplayConfig.K_FONT_TYPE -> ebWebView.updateCssStyle()
             DisplayConfig.K_READER_FONT_TYPE -> ebWebView.updateCssStyle()
@@ -1223,10 +1241,14 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             DisplayConfig.K_UI_THEME -> {
                 UiThemeState.current.value = config.display.uiTheme
                 SplashThemer.apply(this)
+                chromeSetupDelegate.updateTopInsetForPage()
             }
             DisplayConfig.K_UI_BORDER -> UiThemeState.uiBorder.value = config.display.uiBorder
             DisplayConfig.K_UI_FILL -> UiThemeState.uiFill.value = config.display.uiFill
-            DisplayConfig.K_UI_THEME_INVERTED -> UiThemeState.inverted.value = config.display.uiThemeInverted
+            DisplayConfig.K_UI_THEME_INVERTED -> {
+                UiThemeState.inverted.value = config.display.uiThemeInverted
+                chromeSetupDelegate.updateTopInsetForPage()
+            }
             DisplayConfig.K_GRADIENT_ANGLE ->
                 UiThemeState.gradientAngle.value = config.display.gradientAngle
             DisplayConfig.K_GRADIENT_LEVEL -> UiThemeState.gradientLevel.value = config.display.gradientLevel
@@ -1234,9 +1256,10 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
                 UiThemeState.customColor.value =
                     androidx.compose.ui.graphics.Color(config.display.customThemeColor)
                 SplashThemer.apply(this)
+                chromeSetupDelegate.updateTopInsetForPage()
             }
-            UiConfig.K_TOOLBAR_TOP -> ViewUnit.updateAppbarPosition(binding)
-            UiConfig.K_TOOLBAR_POSITION -> { composeToolbarViewController.updateIcons(); ViewUnit.updateAppbarPosition(binding) }
+            UiConfig.K_TOOLBAR_TOP -> { ViewUnit.updateAppbarPosition(binding); chromeSetupDelegate.updateTopInsetForPage() }
+            UiConfig.K_TOOLBAR_POSITION -> { composeToolbarViewController.updateIcons(); ViewUnit.updateAppbarPosition(binding); chromeSetupDelegate.updateTopInsetForPage() }
             UiConfig.K_NAV_POSITION -> fabImageViewController.applyFabPosition()
             TtsConfig.K_TTS_SPEED_VALUE -> ttsViewModel.setSpeechRate(config.tts.ttsSpeedValue / 100f)
             BrowserConfig.K_CUSTOM_USER_AGENT, BrowserConfig.K_ENABLE_CUSTOM_USER_AGENT -> { ebWebView.updateUserAgentString(); ebWebView.reload() }

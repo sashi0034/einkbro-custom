@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">تحديث الأيقونة</string>
+    <string name="toast_favicon_not_found">لم يتم العثور على أيقونة لهذا الموقع</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -462,6 +464,8 @@
     <string name="setting_summary_other_model_name">أدخل اسم النموذج للخادم البديل</string>
     <string name="setting_title_gemini_model_name">اسم نموذج Gemini</string>
     <string name="setting_summary_gemini_model_name">أدخل اسم نموذج Gemini (الافتراضي: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">نموذج Gemini للتفريغ النصي</string>
+    <string name="setting_summary_gemini_transcribe_model_name">النموذج المستخدم لتفريغ مقاطع الفيديو بدون ترجمة؛ يجب أن يقبل إدخال الفيديو (الافتراضي: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">سجل نتائج الذكاء الاصطناعي</string>
     <string name="setting_summary_gpt_query_list">نتائج استعلام الذكاء الاصطناعي المحفوظة</string>
     <string name="select_sentence">تحديد جملة</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">قواعد أخرى على هذا الموقع</string>
     <string name="site_settings_inherited_from">من %1$s</string>
     <string name="site_settings_remove_rule">إزالة القاعدة</string>
+    <string name="site_rule_part_off">%1$s (إيقاف)</string>
     <string name="site_settings_reset_to_inherited">إعادة الكل إلى الموروث</string>
     <string name="setting_title_site_rules">المواقع المهيأة</string>
     <string name="setting_summary_site_rules">راجع أو عدّل أو أزل إعدادات كل موقع دون زيارة كل موقع</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">لم يتم إعداد عميل Google OAuth في هذا الإصدار</string>
     <string name="gemini_transcribing_note">لم يتم العثور على ترجمات. يتم تفريغ الفيديو باستخدام Gemini… قد يستغرق ذلك بضع دقائق.</string>
     <string name="video_transcription_failed">فشل تفريغ الفيديو: %1$s</string>
+    <string name="page_crashed_reloading">تعطلت الصفحة، جارٍ إعادة التحميل…</string>
     <string name="chat_no_web_content">لا يوجد محتوى قابل للقراءة في هذه الصفحة للدردشة حوله</string>
     <string name="setting_test_connection">اختبار الاتصال</string>
     <string name="setting_summary_test_connection">أرسل طلب اختبار صغير باستخدام المفتاح والنموذج أعلاه</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">لون مميز للأزرار والحدود ومربعات الحوار</string>
     <string name="setting_title_border">الحد</string>
     <string name="setting_title_fill">التعبئة</string>
+    <string name="invert_color_keep_images">إبقاء الصور بألوانها الأصلية</string>
 </resources>

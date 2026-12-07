@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Відкрити Обране в новій вкладці</string>
     <string name="menu_delete">Видалити</string>
+    <string name="menu_refresh_icon">Оновити значок</string>
+    <string name="toast_favicon_not_found">Значок для цього сайту не знайдено</string>
     <string name="menu_edit">Змінити</string>
     <string name="menu_closeTab">Закрити вкладку</string>
     <string name="menu_download">Відкрити завантаження</string>
@@ -359,6 +361,8 @@
     <string name="setting_summary_external_search_pop">Пошук як спливний словник (для інтеграції з додатками для читання)</string>
     <string name="setting_summary_gemini_key">Введіть API-ключ Gemini</string>
     <string name="setting_summary_gemini_model_name">Введіть назву моделі Gemini (за замовч.: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Модель Gemini для транскрипції</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Модель для розшифровки відео без субтитрів; має приймати відео на вхід (типово: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Доступні варіанти: tts-1 (за замовч.), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">За замовч. gpt-4.1. Введіть іншу назву моделі за потреби</string>
     <string name="setting_summary_gpt_prompt_for_tts">Інструкції для моделі gpt-4o-mini-tts</string>
@@ -554,6 +558,7 @@
     <string name="site_settings_other_rules">Інші правила для цього сайту</string>
     <string name="site_settings_inherited_from">з %1$s</string>
     <string name="site_settings_remove_rule">Видалити правило</string>
+    <string name="site_rule_part_off">%1$s (вимк.)</string>
     <string name="site_settings_reset_to_inherited">Скинути все на успадковане</string>
     <string name="setting_title_site_rules">Налаштовані сайти</string>
     <string name="setting_summary_site_rules">Переглядайте, змінюйте або видаляйте налаштування сайтів, не відвідуючи кожен сайт</string>
@@ -570,6 +575,7 @@
     <string name="drive_not_configured">У цій збірці не налаштовано клієнт Google OAuth</string>
     <string name="gemini_transcribing_note">Субтитри не знайдено. Відео розшифровується за допомогою Gemini… це може зайняти кілька хвилин.</string>
     <string name="video_transcription_failed">Не вдалося розшифрувати відео: %1$s</string>
+    <string name="page_crashed_reloading">Сторінка аварійно завершилася. Перезавантаження…</string>
     <string name="chat_no_web_content">На цій сторінці немає читабельного вмісту для чату</string>
     <string name="setting_test_connection">Перевірити з\'єднання</string>
     <string name="setting_summary_test_connection">Надсилає невеликий тестовий запит із вказаним вище ключем і моделлю</string>
@@ -581,4 +587,5 @@
     <string name="setting_summary_ui_theme">Акцентний колір для кнопок, рамок і діалогів</string>
     <string name="setting_title_border">Рамка</string>
     <string name="setting_title_fill">Заливка</string>
+    <string name="invert_color_keep_images">Не інвертувати зображення</string>
 </resources>

@@ -2,6 +2,7 @@ package info.plateaukao.einkbro.preference
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import androidx.core.content.edit
 import info.plateaukao.einkbro.database.Bookmark
 import info.plateaukao.einkbro.database.BookmarkManager
@@ -67,7 +68,7 @@ class ConfigManager(
     // Per-domain configuration (extracted to DomainConfigManager); forwards kept so
     // existing call sites are unchanged.
     val domain = DomainConfigManager(
-        display, browser, translation,
+        display, browser, translation, touch,
         persist = { bookmarkManager.addDomainConfiguration(it) },
         remove = { bookmarkManager.deleteDomainConfiguration(it) },
     )
@@ -77,6 +78,9 @@ class ConfigManager(
         set(value) {
             domain.domainConfigurationMap = value
         }
+
+    /** Bulk-loads rules from the database; also resets the resolution cache. */
+    fun putAllDomainRules(rules: Map<String, DomainConfigurationData>) = domain.putAllRules(rules)
 
     var scrollFixList: List<String>
         get() = sp.getStringSet(K_SCROLL_FIX_LIST, mutableSetOf())?.toList() ?: emptyList()
@@ -107,6 +111,16 @@ class ConfigManager(
 
     fun toggleInvertedColor(url: String): Boolean = domain.toggleInvertedColor(url)
 
+    fun getWebViewDarkMode(url: String): Boolean? = domain.getWebViewDarkMode(url)
+
+    fun isAppDarkMode(context: Context): Boolean = when (display.darkMode) {
+        DarkMode.FORCE_ON -> true
+        DarkMode.DISABLED -> false
+        DarkMode.SYSTEM ->
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+    }
+
     // Per-site display overrides (null = use global setting)
 
     fun getFontSize(url: String): Int = domain.getFontSize(url)
@@ -126,6 +140,8 @@ class ConfigManager(
     fun getEnableJavascript(url: String): Boolean = domain.getEnableJavascript(url)
 
     fun getTranslationMode(url: String): TranslationMode = domain.getTranslationMode(url)
+
+    fun getPageReservedOffset(url: String): String = domain.getPageReservedOffset(url)
 
     fun getCustomCss(url: String): String? = domain.getCustomCss(url)
 

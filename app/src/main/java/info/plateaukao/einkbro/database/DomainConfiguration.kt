@@ -27,6 +27,7 @@ data class DomainConfigurationData(
     var shouldTranslateSite: Boolean? = null,
     var shouldUseWhiteBackground: Boolean? = null,
     var shouldInvertColor: Boolean? = null,
+    var webViewDarkMode: Boolean? = null,
     // Per-site display overrides (null = use global setting)
     var fontSize: Int? = null,
     var fontType: FontType? = null,
@@ -38,21 +39,38 @@ data class DomainConfigurationData(
     var enableJavascript: Boolean? = null,
     var enableAdBlock: Boolean? = null,
     var enableCookies: Boolean? = null,
+    var enableImages: Boolean? = null,
     var translationMode: TranslationMode? = null,
+    var pageReservedOffset: String? = null,
     var customCss: String? = null,
     var postLoadJavascript: String? = null,
+    // Off = keep the script but do not apply it (temporary disable without
+    // losing the code). A disabled script is treated as unset for resolution,
+    // so a parent rule's script takes over.
+    var customCssEnabled: Boolean = true,
+    var postLoadJavascriptEnabled: Boolean = true,
 ) {
     val host: String get() = SiteRuleKey.hostOf(domain)
     val path: String get() = SiteRuleKey.pathOf(domain)
     val isHostRule: Boolean get() = path.isEmpty()
 
+    /** [customCss] when it is set and switched on, else null. */
+    val activeCustomCss: String?
+        get() = customCss?.takeIf { customCssEnabled && it.isNotBlank() }
+
+    /** [postLoadJavascript] when it is set and switched on, else null. */
+    val activePostLoadJavascript: String?
+        get() = postLoadJavascript?.takeIf { postLoadJavascriptEnabled && it.isNotBlank() }
+
     /** Number of fields this rule sets explicitly. */
     val overrideCount: Int
         get() = listOf(
             shouldFixScroll, shouldTranslateSite, shouldUseWhiteBackground, shouldInvertColor,
+            webViewDarkMode,
             fontSize, fontType, boldFontStyle, blackFontStyle, fontBoldness,
             desktopMode, desktopViewportWidth, enableJavascript, enableAdBlock, enableCookies,
-            translationMode, customCss?.takeIf { it.isNotBlank() },
+            enableImages, translationMode, customCss?.takeIf { it.isNotBlank() },
+            pageReservedOffset?.takeIf { it.isNotBlank() },
             postLoadJavascript?.takeIf { it.isNotBlank() },
         ).count { it != null }
 
@@ -68,6 +86,7 @@ data class DomainConfigurationData(
         shouldTranslateSite = shouldTranslateSite ?: fallback.shouldTranslateSite,
         shouldUseWhiteBackground = shouldUseWhiteBackground ?: fallback.shouldUseWhiteBackground,
         shouldInvertColor = shouldInvertColor ?: fallback.shouldInvertColor,
+        webViewDarkMode = webViewDarkMode ?: fallback.webViewDarkMode,
         fontSize = fontSize ?: fallback.fontSize,
         fontType = fontType ?: fallback.fontType,
         boldFontStyle = boldFontStyle ?: fallback.boldFontStyle,
@@ -78,9 +97,15 @@ data class DomainConfigurationData(
         enableJavascript = enableJavascript ?: fallback.enableJavascript,
         enableAdBlock = enableAdBlock ?: fallback.enableAdBlock,
         enableCookies = enableCookies ?: fallback.enableCookies,
+        enableImages = enableImages ?: fallback.enableImages,
         translationMode = translationMode ?: fallback.translationMode,
+        pageReservedOffset = pageReservedOffset?.takeIf { it.isNotBlank() } ?: fallback.pageReservedOffset,
         customCss = customCss?.takeIf { it.isNotBlank() } ?: fallback.customCss,
         postLoadJavascript = postLoadJavascript?.takeIf { it.isNotBlank() } ?: fallback.postLoadJavascript,
+        // the on/off switch travels with whichever side supplied the script
+        customCssEnabled = if (customCss.isNullOrBlank()) fallback.customCssEnabled else customCssEnabled,
+        postLoadJavascriptEnabled = if (postLoadJavascript.isNullOrBlank()) fallback.postLoadJavascriptEnabled
+            else postLoadJavascriptEnabled,
     )
 
     /**

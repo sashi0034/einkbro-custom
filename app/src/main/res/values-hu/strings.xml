@@ -218,6 +218,8 @@
     <string name="menu_openFav">Kedvenc megnyitása</string>
     <string name="menu_openFav_newTab">Kedvenc megnyitása új lapon</string>
     <string name="menu_delete">Törlés</string>
+    <string name="menu_refresh_icon">Ikon frissítése</string>
+    <string name="toast_favicon_not_found">Nem található ikon ehhez a webhelyhez</string>
     <string name="menu_edit">Szerkesztés</string>
     <string name="menu_closeTab">Lap bezárása</string>
     <string name="menu_download">Letöltések</string>
@@ -631,6 +633,8 @@
     <string name="setting_summary_other_model_name">Adja meg a modell nevét az alternatív szerverhez</string>
     <string name="setting_title_gemini_model_name">Gemini modell neve</string>
     <string name="setting_summary_gemini_model_name">Adja meg a Gemini modell nevét (alapértelmezett: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini átírási modell</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Modell a felirat nélküli videók átírásához; el kell fogadnia a videobemenetet (alapértelmezett: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">AI eredmény előzmények</string>
     <string name="setting_summary_gpt_query_list">Mentett AI lekérdezési eredmények</string>
     <string name="select_sentence">Mondat kijelölése</string>
@@ -732,6 +736,7 @@
     <string name="site_settings_other_rules">Más szabályok ezen a webhelyen</string>
     <string name="site_settings_inherited_from">innen: %1$s</string>
     <string name="site_settings_remove_rule">Szabály eltávolítása</string>
+    <string name="site_rule_part_off">%1$s (ki)</string>
     <string name="site_settings_reset_to_inherited">Minden visszaállítása örököltre</string>
     <string name="setting_title_site_rules">Beállított webhelyek</string>
     <string name="setting_summary_site_rules">Webhelyenkénti beállítások áttekintése, szerkesztése vagy eltávolítása az egyes webhelyek felkeresése nélkül</string>
@@ -748,6 +753,7 @@
     <string name="drive_not_configured">Ebben a buildben nincs beállítva Google OAuth-kliens</string>
     <string name="gemini_transcribing_note">Nem található felirat. A videó átírása Gemini segítségével… ez eltarthat néhány percig.</string>
     <string name="video_transcription_failed">A videó átírása nem sikerült: %1$s</string>
+    <string name="page_crashed_reloading">Az oldal összeomlott. Újratöltés…</string>
     <string name="chat_no_web_content">Nincs olvasható tartalom ezen az oldalon a csevegéshez</string>
     <string name="setting_test_connection">Kapcsolat tesztelése</string>
     <string name="setting_summary_test_connection">Kis tesztkérést küld a fenti kulccsal és modellel</string>
@@ -759,4 +765,5 @@
     <string name="setting_summary_ui_theme">Kiemelőszín a gombokhoz, keretekhez és párbeszédablakokhoz</string>
     <string name="setting_title_border">Keret</string>
     <string name="setting_title_fill">Kitöltés</string>
+    <string name="invert_color_keep_images">Képek eredeti színének megtartása</string>
 </resources>

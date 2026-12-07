@@ -7,6 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.epub.EpubReaderListener
 import info.plateaukao.einkbro.epub.EpubReaderView
 import info.plateaukao.einkbro.unit.BrowserUnit
+import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.dialog.compose.TocDialogFragment
@@ -24,6 +25,8 @@ class EpubReaderActivity: BrowserActivity() {
     }
 
     private fun initUI() {
+        browserState.binding.secondAppBarSupported = false
+        ViewUnit.updateAppbarPosition(browserState.binding)
         composeToolbarViewController.setEpubReaderMode()
         composeToolbarViewController.showTabbar(false)
         hideOverview()

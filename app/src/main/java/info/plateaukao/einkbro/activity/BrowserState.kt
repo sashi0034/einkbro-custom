@@ -2,7 +2,6 @@ package info.plateaukao.einkbro.activity
 
 import android.graphics.Point
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import info.plateaukao.einkbro.browser.AlbumController
 import info.plateaukao.einkbro.view.CenterExpandProgressBar
@@ -18,6 +17,7 @@ import info.plateaukao.einkbro.view.viewControllers.StatusbarViewController
  * Replaces the provider/setter lambdas that were passed to each delegate individually.
  */
 class BrowserState {
+    var isWebApp: Boolean = false
     lateinit var ebWebView: EBWebView
     val isWebViewInitialized: Boolean get() = ::ebWebView.isInitialized
     lateinit var binding: MainActivityLayout
@@ -29,9 +29,10 @@ class BrowserState {
     lateinit var mainContentLayout: FrameLayout
     lateinit var swipeRefreshLayout: SwipeRefreshLayout
     lateinit var translationPanelView: TranslationPanelView
-    lateinit var progressBar: ProgressBar
+    lateinit var progressBar: CenterExpandProgressBar
     lateinit var progressBarVertical: CenterExpandProgressBar
     lateinit var composeToolbarViewController: ComposeToolbarViewController
+    val isComposeToolbarInitialized: Boolean get() = ::composeToolbarViewController.isInitialized
     lateinit var fabImageViewController: FabImageViewController
     lateinit var statusbarViewController: StatusbarViewController
 }

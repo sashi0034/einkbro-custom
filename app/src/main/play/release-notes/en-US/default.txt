@@ -1,4 +1,5 @@
-• Fix security issues
-• Site settings: rules can be scoped to a URL path as well as a host; new "Configured sites" list to review, edit or remove all rules
-• Fixed: site rules restored from a backup are merged and apply without a restart
-• Fixed: pushState/hash navigations re-apply site rules for the new path
+• Optional Jev smart reader extraction with a TypeSafe API key
+• Keep original pages accessible after opening popups
+• Avoid stale WebViews after removing tabs
+• Restore dictionary translation
+• Handle missing custom font documents without crashing

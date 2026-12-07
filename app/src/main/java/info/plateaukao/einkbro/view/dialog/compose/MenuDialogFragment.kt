@@ -7,7 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.alpha
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +80,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.view.View
@@ -107,6 +107,7 @@ class MenuDialogFragment(
     private val isTouchPaginationEnabled: Boolean = false,
     private val itemClicked: (MenuItemType) -> Unit,
     private val itemLongClicked: (MenuItemType) -> Unit,
+    private val onHideToolbar: (() -> Unit)? = null,
 ) : ComposeDialogFragment() {
 
     @Composable
@@ -132,6 +133,7 @@ class MenuDialogFragment(
                 onClicked = { dialog?.dismiss(); itemClicked(it) },
                 onLongClicked = this::runItemLongClickAndDismiss,
                 menuItemOrder = menuItemOrder,
+                onHideToolbar = onHideToolbar?.let { action -> { dialog?.dismiss(); action() } },
             )
         }
     }
@@ -464,7 +466,7 @@ fun MenuItemForType(
         }
         MenuItemType.InvertColor -> {
             val invertRes = if (hasInvertedColor) Icons.Outlined.InvertColorsOff else Icons.Outlined.InvertColors
-            HideableMenuItem(type, R.string.menu_invert_color, invertRes)
+            HideableMenuItem(type, R.string.menu_invert_color, invertRes, supportsLongClick = true)
         }
         MenuItemType.WhiteBknd -> {
             val whiteRes = if (hasWhiteBkd) R.drawable.ic_white_background_active else R.drawable.ic_white_background
@@ -505,6 +507,7 @@ fun MenuItems(
     onClicked: (MenuItemType) -> Unit,
     onLongClicked: (MenuItemType) -> Unit,
     menuItemOrder: List<String> = emptyList(),
+    onHideToolbar: (() -> Unit)? = null,
 ) {
     val hiddenItems = LocalMenuHideConfig.current.hiddenItems
     val hideMode = LocalMenuHideConfig.current.hideMode
@@ -560,17 +563,6 @@ fun MenuItems(
             sectionsFiltered.forEach { sec ->
                 if (sec.items.isEmpty()) return@forEach
                 if (renderedAnySection) HorizontalSeparator()
-                sec.section.headerRes?.let { res ->
-                    Text(
-                        stringResource(res),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        textAlign = TextAlign.Center,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colors.onBackground,
-                    )
-                }
                 // Reverse the chunk order so the last chunk (full row) ends up visually at
                 // the bottom and any partial chunk (overflow) ends up at the top. For 11 items
                 // with 6 columns, this renders as 5 items on top and 6 on bottom instead of
@@ -584,6 +576,15 @@ fun MenuItems(
                     }
                 }
                 renderedAnySection = true
+            }
+            if (onHideToolbar != null) {
+                HorizontalSeparator()
+                MenuItem(
+                    titleResId = R.string.setting_title_hideToolbar,
+                    iconResId = R.drawable.ic_toolbar,
+                    isLargeType = true,
+                    onClicked = onHideToolbar,
+                )
             }
         }
     }
@@ -599,14 +600,37 @@ fun MenuItem(
     onClicked: () -> Unit = {},
 ) {
     MenuItem(
-        titleResId,
-        0,
-        imageVector,
-        isLargeType,
-        showIcon,
-        onLongClicked,
-        onClicked,
+        titleResId = titleResId,
+        iconResId = 0,
+        imageVector = imageVector,
+        isLargeType = isLargeType,
+        showIcon = showIcon,
+        onLongClicked = onLongClicked,
+        onClicked = onClicked,
     )
+}
+
+/** Natural width of a [MenuItem] cell. */
+@Composable
+fun menuItemWidth(isLargeType: Boolean): Dp {
+    val isBigScreen = LocalConfiguration.current.screenWidthDp > 450
+    return when {
+        isLargeType -> if (isBigScreen) 62.dp else 50.dp
+        isBigScreen -> 60.dp
+        else -> 45.dp
+    }
+}
+
+/**
+ * Width for [count] cells side by side in [available] space: the natural size
+ * unless they would overflow, then evenly shrunk so every cell stays visible
+ * instead of being cut off at the dialog edge.
+ */
+@Composable
+fun fittedMenuItemWidth(count: Int, available: Dp, isLargeType: Boolean = true): Dp {
+    val natural = menuItemWidth(isLargeType)
+    if (count <= 0 || available == Dp.Infinity || available <= 0.dp) return natural
+    return minOf(natural, available / count)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -617,6 +641,7 @@ fun MenuItem(
     imageVector: ImageVector? = null,
     isLargeType: Boolean = false,
     showIcon: Boolean = true,
+    cellWidth: Dp? = null,
     onLongClicked: () -> Unit = {},
     onClicked: () -> Unit = {},
 ) {
@@ -626,11 +651,7 @@ fun MenuItem(
     val configuration = LocalConfiguration.current
     var isBigScreen = configuration.screenWidthDp > 450
 
-    val width = when {
-        isLargeType -> if (isBigScreen) 62.dp else 50.dp
-        isBigScreen -> 60.dp
-        else -> 45.dp
-    }
+    val width = cellWidth ?: menuItemWidth(isLargeType)
 
     val fontSize = if (!showIcon) 16.sp else if (isBigScreen) 11.sp else 8.sp
 

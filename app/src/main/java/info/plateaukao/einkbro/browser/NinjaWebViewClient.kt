@@ -6,18 +6,21 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Message
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.ClientCertRequest
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.RequiresApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -100,6 +103,23 @@ class EBWebViewClient(
 
     private var lastVisitedHistoryKey: String? = null
 
+    /**
+     * Without this override Chromium kills the whole app when a renderer dies
+     * ("Render process kill wasn't handled by all associated webviews, killing
+     * application"). On a 2 GB e-reader the renderer of a playing video page is the
+     * first thing the OOM killer reaches for, so treat it as a page-level failure:
+     * this WebView is dead and gets discarded, and the tab is rebuilt on its URL.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        Log.e(
+            "EBWebViewClient",
+            "renderer gone for ${view.url} (crashed=${detail.didCrash()}, priority=${detail.rendererPriorityAtExit()})"
+        )
+        ebWebView.handleRenderProcessGone()
+        return true
+    }
+
     /** URL the userscript menu registry was last cleared for; see [onPageStarted]. */
     private var lastUserScriptUrl: String? = null
 
@@ -110,6 +130,9 @@ class EBWebViewClient(
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
         super.doUpdateVisitedHistory(view, url, isReload)
+        // Commit-time, post-redirect URL: the one reliable moment to say which host
+        // the tab is now showing.
+        ebWebView.onDocumentCommitted(url)
         // Update hasVideo for SPA navigations (e.g., YouTube client-side routing)
         // where onPageFinished doesn't fire
         ebWebView.hasVideo = WebContentPostProcessor.isVideoSiteUrl(url)
@@ -175,12 +198,20 @@ class EBWebViewClient(
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
         ebWebView.currentPageUrl = url
+        // Applied at every document start (not only loadUrl) so reloads, link
+        // taps and redirects honor the per-site image switch (issue #634).
+        url?.let { ebWebView.applyImagePolicy(it) }
         errorPagePresenter.onPageStarted(url)
         // A committing document invalidates reader-mode state carried from the
         // previous page: covers link taps and JS navigations that bypass
         // loadUrl/reload (issue #309). Same-document fragment jumps don't fire
         // onPageStarted, so in-article anchor links keep reader mode.
         ebWebView.resetReaderModeForNewPage()
+        ebWebView.clearPageTurnMarks()
+        // Every onPageStarted is a fresh document (reloads included), so the
+        // once-per-document script guards start over; SPA re-commits and hash
+        // navigations don't fire onPageStarted and stay deduplicated.
+        ebWebView.perDocumentOnceKeys.clear()
         // resetState() in EBWebView already cleared dualCaption; let the next
         // doUpdateVisitedHistory treat this as a fresh start so it doesn't wipe the
         // caption captured during this page's load.
@@ -207,6 +238,13 @@ class EBWebViewClient(
 
         url?.let { injectForcedViewportWidth(it) }
 
+        // Apply font/style CSS as soon as the document commits so the first
+        // layout already uses the right fonts; the onPageFinished call remains
+        // as the idempotent re-assert (web-font @imports applied only after
+        // layout used to force a full second layout and repaint).
+        url?.let { info.plateaukao.einkbro.unit.ViewUnit.invertColor(ebWebView, config.hasInvertedColor(it)) }
+        ebWebView.updateCssStyle()
+
         // userscripts are page-scoped; reset the per-page menu registry only when the
         // document actually changes. onPageStarted can re-fire on the same document
         // (redirects, progressive commits), and the scripts inject exactly once per
@@ -217,7 +255,10 @@ class EBWebViewClient(
                 ebWebView.userScriptMenuCommands.clear()
                 // Invalidate the previous document's GM capability tokens; the new
                 // document's injections below mint fresh ones.
-                ebWebView.userScriptBridge.clearTokens()
+                ebWebView.userScriptBridge?.clearTokens()
+                // End any in-place translation session too: its getTranslation token was
+                // minted for the previous document and must not carry over to this one.
+                ebWebView.endTranslationSession()
                 lastUserScriptUrl = u
             }
             injectUserScripts(u, info.plateaukao.einkbro.userscript.RunAt.DOCUMENT_START)
@@ -227,6 +268,7 @@ class EBWebViewClient(
     private fun injectUserScripts(url: String, runAt: info.plateaukao.einkbro.userscript.RunAt) {
         val matching = userScriptManager.getMatchingScripts(url, runAt)
         if (matching.isEmpty()) return
+        val bridge = ebWebView.userScriptBridge
         matching.forEach { parsed ->
             // Inject as a same-origin <script> element rather than evaluateJavascript():
             // eval'd code has no script origin, so Chromium sanitizes its async exceptions
@@ -234,10 +276,10 @@ class EBWebViewClient(
             // userscript exactly like a real userscript manager does. The body is passed as
             // base64 to avoid escaping issues with large UTF-8 payloads.
             // A fresh unguessable token per injection: it authorizes bridge calls and
-            // pins them to this script. It lives only inside the injected shim's closure,
-            // so neither the page's own scripts nor other pages can present it.
+            // pins them to this script. Native calls also check its current URL rules
+            // and the grant for the specific API.
             val token = java.util.UUID.randomUUID().toString()
-            ebWebView.userScriptBridge.registerToken(token, parsed.script.id)
+            if (parsed.metadata.requiresNativeBridge) bridge?.registerToken(token, parsed.script.id)
             val js = userScriptManager.buildInjectionJs(parsed, token)
             val b64 = android.util.Base64.encodeToString(
                 js.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP,
@@ -294,11 +336,13 @@ class EBWebViewClient(
 
         Log.d("ebWebViewClient", "onPageFinished: ${ebWebView.url}\n$url")
         webContentPostProcessor.postProcess(ebWebView, url)
+        ebWebView.probeFavicon(url)
 
         // the start page rendered during tab restore reads a zero status bar
         // inset (view not attached yet); re-apply the real value now
         if (url.startsWith(Constants.START_PAGE_URL)) {
             val topInset = BookmarkRenderer.statusBarCssPx(ebWebView)
+            ebWebView.lastStartPageCssTopInset = topInset
             ebWebView.evaluateJavascript(
                 "document.documentElement.style.setProperty('--top-inset', '${topInset}px')",
                 null,
@@ -328,8 +372,9 @@ class EBWebViewClient(
         }
 
         // touch target tracking for link detection
-        ebWebView.evaluateJavascript(
-            """
+        ebWebView.oncePerDocument("touch_target_tracking") {
+            ebWebView.evaluateJavascript(
+                """
                     (function(){
                         if(window.__einkbroTouchInit) return;
                         window.__einkbroTouchInit = true;
@@ -348,9 +393,13 @@ class EBWebViewClient(
                                 window._touchTarget = findTargetWithA(e.touches[0].target);
                             }
                         });
+                        window.addEventListener('mousedown', function(e){
+                            window._touchTarget = findTargetWithA(e.target);
+                        });
                     })();
-        """.trimIndent(), null
-        )
+            """.trimIndent(), null
+            )
+        }
 
         if (url != "about:blank") {
             onPageFinishedAction()
@@ -382,8 +431,7 @@ class EBWebViewClient(
     }
 
     private fun isTranslationDomain(url: String): Boolean {
-        return url.contains("translate.goog") || url.contains("papago.naver.net")
-                || url.contains("papago.naver.com") || url.contains("translate.google.com")
+        return url.contains("translate.goog") || url.contains("translate.google.com")
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -443,15 +491,6 @@ class EBWebViewClient(
                 }
             }
             return true
-        }
-
-        val list = webView.copyBackForwardList()
-
-        for (i in 0 until list.size) {
-            val item = list.getItemAtIndex(i)
-            val title = item.title
-            val url = item.url
-            Log.d("ebWebViewClient", "Title: $title - URL: $url")
         }
 
         if (url.startsWith("http")) {
@@ -569,13 +608,24 @@ class EBWebViewClient(
         view: WebView,
         request: WebResourceRequest,
     ): WebResourceResponse? {
+        val pageUrl =
+            if (request.isForMainFrame) request.url.toString() else ebWebView.currentPageUrl
+        if (pageUrl != null &&
+            !config.domain.getEnableImages(pageUrl) &&
+            ImageRequestClassifier.isNetworkImage(
+                request.url.toString(),
+                request.requestHeaders,
+                request.isForMainFrame,
+            )
+        ) {
+            return transparentImageResponse(request.requestHeaders)
+        }
+
         // Fast analytics/tracker blocking (lightweight check before expensive ad-filter)
         if (config.browser.blockAnalytics && isAnalyticsUrl(request.url.toString())) {
             return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
         }
 
-        val pageUrl =
-            if (request.isForMainFrame) request.url.toString() else ebWebView.currentPageUrl
         if (isAdBlockEnabled(pageUrl)) {
             val result = adFilter.shouldIntercept(view, request)
             if (result.shouldBlock) {
@@ -593,6 +643,30 @@ class EBWebViewClient(
     private fun isAnalyticsUrl(url: String): Boolean =
         ANALYTICS_DOMAINS.any { url.contains(it) }
 
+    private fun transparentImageResponse(requestHeaders: Map<String, String>): WebResourceResponse {
+        val origin = requestHeaders.headerValue("Origin")
+        val responseHeaders = if (origin == null) {
+            emptyMap()
+        } else {
+            mapOf(
+                "Access-Control-Allow-Origin" to origin,
+                "Access-Control-Allow-Credentials" to "true",
+                "Vary" to "Origin",
+            )
+        }
+        return WebResourceResponse(
+            "image/gif",
+            null,
+            200,
+            "OK",
+            responseHeaders,
+            ByteArrayInputStream(TRANSPARENT_GIF),
+        )
+    }
+
+    private fun Map<String, String>.headerValue(name: String): String? =
+        entries.firstOrNull { (headerName, _) -> headerName.equals(name, ignoreCase = true) }?.value
+
     private fun handleWebRequest(
         webView: WebView,
         uri: Uri,
@@ -601,18 +675,19 @@ class EBWebViewClient(
     ): WebResourceResponse? {
         val url = uri.toString()
 
-        // setAcceptCookie is process-wide, so it must be re-asserted on every
-        // request: link-click navigation never goes through loadUrl, and a
+        // The cookie policy is process-wide and must be re-asserted from the
+        // request path: link-click navigation never goes through loadUrl, and a
         // per-site override on the previous page would otherwise stick forever.
+        // setAcceptCookie is a process-global native call though, so only touch
+        // it when the policy actually flips.
         // currentPageUrl lags for the main frame's own request — use its URL.
         val pageUrl = if (isMainFrame) url else ebWebView.currentPageUrl ?: url
         val acceptCookies = config.getEffectiveConfig(pageUrl).enableCookies
             ?: (config.browser.cookies || cookie.isWhite(url))
-        val manager = CookieManager.getInstance()
-        if (acceptCookies && !config.browser.cookies) {
-            manager.getCookie(url)
+        if (lastAcceptCookies != acceptCookies) {
+            lastAcceptCookies = acceptCookies
+            CookieManager.getInstance().setAcceptCookie(acceptCookies)
         }
-        manager.setAcceptCookie(acceptCookies)
 
         processCustomFontRequest(uri)?.let { return it }
         dualCaptionProcessor.processUrl(url, requestHeaders)?.let {
@@ -642,6 +717,9 @@ class EBWebViewClient(
                 e.printStackTrace()
             } catch (e: SecurityException) {
                 e.printStackTrace()
+            } catch (e: IllegalArgumentException) {
+                // DocumentsProvider can report a deleted font as an invalid child URI.
+                e.printStackTrace()
             }
         }
         return null
@@ -666,6 +744,7 @@ class EBWebViewClient(
                             rootView.removeView(composeView)
                         },
                         text = {
+                            info.plateaukao.einkbro.view.compose.ThemedDialogWindowFrame()
                             Text(
                                 text = stringResource(R.string.dialog_content_resubmission),
                                 color = MaterialTheme.colors.onBackground,
@@ -695,7 +774,8 @@ class EBWebViewClient(
                                 )
                             }
                         },
-                        backgroundColor = MaterialTheme.colors.background,
+                        // the ThemedBorders window frame draws the border and fill
+                        backgroundColor = androidx.compose.ui.graphics.Color.Transparent,
                     )
                 }
             }
@@ -712,6 +792,22 @@ class EBWebViewClient(
         sslHandler.onReceivedSslError(view, handler, error)
 
     companion object {
+        // A valid transparent 1x1 GIF prevents Chromium from drawing its broken-image icon.
+        private val TRANSPARENT_GIF = byteArrayOf(
+            0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00,
+            0x80.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0xff.toByte(), 0xff.toByte(),
+            0xff.toByte(), 0x21, 0xf9.toByte(), 0x04, 0x01, 0x00, 0x00, 0x00,
+            0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+            0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+        )
+
+        // Last cookie policy asserted on the process-global CookieManager, so
+        // the per-request path can skip the native call when nothing changed.
+        // Every code path that calls setAcceptCookie must keep this in sync
+        // (see WebViewConfigApplier.toggleCookieSupport).
+        @Volatile
+        internal var lastAcceptCookies: Boolean? = null
+
         private val ANALYTICS_DOMAINS = listOf(
             "google-analytics.com",
             "googletagmanager.com",

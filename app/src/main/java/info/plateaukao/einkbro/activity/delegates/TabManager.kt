@@ -1,15 +1,20 @@
 package info.plateaukao.einkbro.activity.delegates
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.fragment.app.FragmentActivity
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.BrowserState
+import info.plateaukao.einkbro.activity.isSameOriginAs
+import info.plateaukao.einkbro.browser.AlbumCallback
 import info.plateaukao.einkbro.browser.AlbumController
 import info.plateaukao.einkbro.browser.BrowserContainer
+import info.plateaukao.einkbro.browser.LazyAlbumController
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.preference.AlbumInfo
 import info.plateaukao.einkbro.preference.ConfigManager
@@ -17,7 +22,9 @@ import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.view.EBWebView
+import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.dialog.DialogManager
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction
 import info.plateaukao.einkbro.viewmodel.AlbumViewModel
 import info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel
 import info.plateaukao.einkbro.view.viewControllers.ComposeToolbarViewController
@@ -175,7 +182,47 @@ class TabManager(
         }
     }
 
+    /**
+     * Adds a restored background tab without creating its WebView: the saved
+     * title/url shows in the tab list, and the real EBWebView is built on
+     * first activation (see [materializeIfNeeded]).
+     */
+    fun addRestoredTab(title: String, url: String) {
+        val controller = LazyAlbumController(title, url, activity as? AlbumCallback)
+        browserContainer.add(controller)
+        albumViewModel.addAlbum(controller.album, browserContainer.size() - 1)
+        updateWebViewCount()
+        // The foreground tab's addAlbum saves mid-restore with a partial list;
+        // one debounced save after the loop settles makes the list whole again.
+        updateSavedAlbumInfoDebounced()
+    }
+
+    /** Swaps a [LazyAlbumController] for a real EBWebView, keeping its Album. */
+    private fun materializeIfNeeded(controller: AlbumController): AlbumController {
+        val lazy = controller as? LazyAlbumController ?: return controller
+        val webView = (preloadedWebView?.also { it.updateUserAgentString() }
+            ?: createWebView()).apply {
+            setOnTouchListener(createTouchListener(this))
+        }
+        maybeCreateNewPreloadWebView(true, webView)
+
+        lazy.album.attachController(webView)
+        webView.album = lazy.album
+        webView.albumTitle = lazy.albumTitle
+        webView.initAlbumUrl = lazy.initAlbumUrl
+        browserContainer.replace(lazy, webView)
+
+        if (config.browser.adBlock) {
+            adFilterProvider().setupWebView(webView)
+        }
+        return webView
+    }
+
     fun showAlbum(controller: AlbumController) {
+        // A tab-list callback can outlive the tab it refers to.
+        if (browserContainer.indexOf(controller) < 0) return
+        @Suppress("NAME_SHADOWING")
+        val controller = materializeIfNeeded(controller)
         val currentAlbumController = state.currentAlbumController
         if (currentAlbumController != null) {
             if (currentAlbumController == controller) {
@@ -195,25 +242,28 @@ class TabManager(
 
         val mainContentLayout = state.mainContentLayout
         val controllerView = controller as View
-        if (mainContentLayout.childCount > 0) {
-            for (i in 0 until mainContentLayout.childCount) {
-                if (mainContentLayout.getChildAt(i) == controllerView) {
-                    mainContentLayout.removeView(controllerView)
-                    break
-                }
-            }
-        }
-
-        controllerView.visibility = View.VISIBLE
-        mainContentLayout.addView(
-            controllerView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+        // Keep attached tabs attached, but restore their stacking order below:
+        // website popup WebViews can also be children of this layout.
+        if (controllerView.parent !== mainContentLayout) {
+            (controllerView.parent as? ViewGroup)?.removeView(controllerView)
+            mainContentLayout.addView(
+                controllerView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+        }
+        controllerView.visibility = View.VISIBLE
+        controllerView.bringToFront()
 
+        state.binding.activityMainContent.pageTurnMarker.clear()
         state.currentAlbumController = (controller)
+        // Activation can load a restored URL and trigger callbacks immediately.
+        // Publish the navigation target before any of those callbacks run.
+        val newEbWebView = controller as EBWebView
+        state.ebWebView = newEbWebView
+        keyHandlerSetWebView(newEbWebView)
         controller.activate()
 
         updateSavedAlbumInfo()
@@ -221,11 +271,10 @@ class TabManager(
 
         state.progressBar.visibility = View.GONE
         state.progressBarVertical.visibility = View.GONE
-        val newEbWebView = controller as EBWebView
-        state.ebWebView = (newEbWebView)
-        keyHandlerSetWebView(newEbWebView)
-
         updateTitle()
+        if (state.isComposeToolbarInitialized) {
+            state.composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
+        }
         newEbWebView.updatePageInfo()
         // Re-apply the current style config: font/style changes made while this
         // tab was in the background only touched the foreground tab. The slot
@@ -234,22 +283,26 @@ class TabManager(
 
         externalSearchViewModel.setButtonVisibility(false)
         activity.runOnUiThread {
-            val index = albumViewModel.albums.value.indexOfFirst { it.isActivated }
-            state.composeToolbarViewController.updateFocusIndex(index)
-            albumViewModel.focusIndex.intValue = index
+            syncFocusIndexToCurrentAlbum()
         }
         updateLanguageLabel()
     }
 
     fun removeAlbum(albumController: AlbumController, showHome: Boolean) {
         closeTabConfirmation {
+            val removeIndex = browserContainer.indexOf(albumController)
+            if (removeIndex < 0) return@closeTabConfirmation
+            val wasCurrent = state.currentAlbumController === albumController
             if (config.tab.isSaveHistoryWhenClose() && !albumController.isAIPage) {
                 addHistoryAction(albumController.albumTitle, albumController.albumUrl)
             }
 
             albumViewModel.removeAlbum(albumController.album)
-            val removeIndex = browserContainer.indexOf(albumController)
-            val currentIndex = browserContainer.indexOf(state.currentAlbumController)
+            // showAlbum must never deactivate an already destroyed WebView.
+            if (wasCurrent) {
+                albumController.deactivate()
+                state.currentAlbumController = null
+            }
             browserContainer.remove(albumController)
 
             updateSavedAlbumInfo()
@@ -259,20 +312,79 @@ class TabManager(
                 if (!showHome) {
                     activity.finish()
                 } else {
-                    state.ebWebView.loadUrl(config.favoriteUrl)
+                    addAlbum(url = config.favoriteUrl)
                 }
             } else {
-                if (removeIndex == currentIndex) {
+                if (wasCurrent) {
                     showAlbum(browserContainer[getNextAlbumIndexAfterRemoval(removeIndex)])
                 } else {
-                    // Removing another tab shifts indices; refresh the focus highlight
-                    // (showAlbum does this for the removeIndex == currentIndex case).
-                    val index = albumViewModel.albums.value.indexOfFirst { it.isActivated }
-                    state.composeToolbarViewController.updateFocusIndex(index)
-                    albumViewModel.focusIndex.intValue = index
+                    syncFocusIndexToCurrentAlbum()
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds the tab whose WebView lost its renderer (see
+     * EBWebViewClient.onRenderProcessGone). A fresh EBWebView takes over the dead
+     * one's Album, so the tab keeps its slot and title in the tab list, and its URL
+     * is loaded again. Returns false when [crashed] is not a tab of this container.
+     */
+    // Album id -> time of its last renderer-crash recovery. Per tab, because one
+    // renderer serves every tab, so a single kill legitimately lands here once per
+    // affected tab in quick succession.
+    private val crashRecoveryTimes = mutableMapOf<Int, Long>()
+
+    fun recoverCrashedTab(crashed: EBWebView): Boolean {
+        if (crashed === preloadedWebView) {
+            preloadedWebView = null
+            crashed.destroy()
+            return true
+        }
+        if (browserContainer.indexOf(crashed) < 0) return false
+
+        // A page that kills its renderer on every load (chrome://crash, or one that
+        // reliably exhausts memory) would otherwise reload itself forever; after a
+        // quick second death the tab comes back empty instead.
+        val album = crashed.album
+        val now = System.currentTimeMillis()
+        val lastRecovery = crashRecoveryTimes[album.id] ?: 0L
+        val reloadUrl = if (now - lastRecovery > CRASH_LOOP_WINDOW_MS) {
+            crashed.albumUrl.ifBlank { crashed.initAlbumUrl }
+        } else ""
+        crashRecoveryTimes[album.id] = now
+        val wasCurrent = state.currentAlbumController === crashed
+        val replacement = (preloadedWebView?.also { it.updateUserAgentString() }
+            ?: createWebView()).apply {
+            incognito = crashed.incognito
+            setOnTouchListener(createTouchListener(this))
+        }
+        maybeCreateNewPreloadWebView(true, replacement)
+
+        album.attachController(replacement)
+        replacement.album = album
+        browserContainer.replace(crashed, replacement)
+        (crashed.parent as? ViewGroup)?.removeView(crashed)
+        crashed.destroy()
+
+        if (config.browser.adBlock) {
+            adFilterProvider().setupWebView(replacement)
+        }
+
+        if (wasCurrent) {
+            // The dead tab must not be deactivated or compared against by showAlbum.
+            state.currentAlbumController = null
+            showAlbum(replacement)
+            if (reloadUrl.isNotEmpty()) replacement.loadUrl(reloadUrl)
+        } else {
+            replacement.deactivate()
+            // Load on next activation, the same way a restored background tab does.
+            album.isLoaded = false
+            replacement.initAlbumUrl = reloadUrl
+            updateSavedAlbumInfo()
+        }
+        EBToast.show(activity, R.string.page_crashed_reloading)
+        return true
     }
 
     fun removeCurrentAlbum() {
@@ -305,6 +417,7 @@ class TabManager(
 
     fun updateSavedAlbumInfo() {
         uiHandler.removeCallbacks(saveAlbumInfoRunnable)
+        if (state.isWebApp) return
         // Fall back to the last saved title while a page is still loading, so a kill
         // mid-load doesn't replace a resolved title with the "..." placeholder
         val previousTitles = config.tab.savedAlbumInfoList.associate { it.url to it.title }
@@ -350,6 +463,13 @@ class TabManager(
         val ebWebView = state.ebWebView
         if (ebWebView === state.currentAlbumController) {
             state.composeToolbarViewController.updateTitle(ebWebView.title.orEmpty())
+            if (state.isWebApp) {
+                val startUri = activity.intent.data ?: return
+                val uri = ebWebView.url?.let(Uri::parse)?.takeUnless { it.isSameOriginAs(startUri) }
+                val port = uri?.port?.takeUnless { it == -1 }?.let { ":$it" }.orEmpty()
+                // Keep external destinations visible even with the browser controls hidden.
+                state.statusbarViewController.showWebAppOrigin(uri?.let { "${it.scheme}://${it.host.orEmpty()}$port" })
+            }
         }
     }
 
@@ -366,9 +486,10 @@ class TabManager(
     }
 
     fun getUrlMatchedBrowser(url: String): EBWebView? {
-        return browserContainer.list().firstOrNull {
+        val matched = browserContainer.list().firstOrNull {
             it.albumUrl == url || (it.albumUrl.isBlank() && it.initAlbumUrl == url)
-        } as EBWebView?
+        } ?: return null
+        return materializeIfNeeded(matched) as EBWebView
     }
 
     private fun getNextAlbumIndexAfterRemoval(removeIndex: Int): Int =
@@ -407,7 +528,14 @@ class TabManager(
         }
     }
 
+    private fun syncFocusIndexToCurrentAlbum() {
+        val index = browserContainer.indexOf(state.currentAlbumController)
+        state.composeToolbarViewController.updateFocusIndex(index)
+        albumViewModel.focusIndex.intValue = index
+    }
+
     companion object {
+        private const val CRASH_LOOP_WINDOW_MS = 10_000L
         private const val SAVE_ALBUM_INFO_DEBOUNCE_MS = 500L
     }
 }

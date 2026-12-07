@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Verwijderen</string>
+    <string name="menu_refresh_icon">Pictogram vernieuwen</string>
+    <string name="toast_favicon_not_found">Geen pictogram gevonden voor deze site</string>
     <string name="menu_edit">Bewerken</string>
     <string name="menu_closeTab">Tabblad sluiten</string>
     <string name="menu_download">Downloads openen</string>
@@ -446,6 +448,8 @@
     <string name="setting_summary_other_model_name">Modelnaam voor alternatieve server invoeren</string>
     <string name="setting_title_gemini_model_name">Gemini-modelnaam</string>
     <string name="setting_summary_gemini_model_name">Gemini-modelnaam invoeren (standaard: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini-transcriptiemodel</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model voor het transcriberen van video\'s zonder ondertiteling; moet video-invoer accepteren (standaard: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">AI-resultaatgeschiedenis</string>
     <string name="setting_summary_gpt_query_list">Opgeslagen AI-queryresultaten</string>
     <string name="select_sentence">Zin selecteren</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Andere regels op deze site</string>
     <string name="site_settings_inherited_from">van %1$s</string>
     <string name="site_settings_remove_rule">Regel verwijderen</string>
+    <string name="site_rule_part_off">%1$s (uit)</string>
     <string name="site_settings_reset_to_inherited">Alles terugzetten naar overgeërfd</string>
     <string name="setting_title_site_rules">Geconfigureerde sites</string>
     <string name="setting_summary_site_rules">Bekijk, bewerk of verwijder instellingen per site zonder elke site te bezoeken</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Er is geen Google OAuth-client geconfigureerd in deze build</string>
     <string name="gemini_transcribing_note">Geen ondertitels gevonden. Video wordt getranscribeerd met Gemini… dit kan enkele minuten duren.</string>
     <string name="video_transcription_failed">Videotranscriptie mislukt: %1$s</string>
+    <string name="page_crashed_reloading">Pagina is gecrasht. Opnieuw laden…</string>
     <string name="chat_no_web_content">Geen leesbare inhoud op deze pagina om over te chatten</string>
     <string name="setting_test_connection">Verbinding testen</string>
     <string name="setting_summary_test_connection">Stuur een klein testverzoek met de bovenstaande sleutel en het model</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Accentkleur voor knoppen, randen en dialoogvensters</string>
     <string name="setting_title_border">Rand</string>
     <string name="setting_title_fill">Vulling</string>
+    <string name="invert_color_keep_images">Afbeeldingen normaal houden</string>
 </resources>

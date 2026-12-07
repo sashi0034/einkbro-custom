@@ -60,9 +60,12 @@ class ActionModeDelegate(
     private val updateTranslationInput: suspend () -> Unit,
     private val toggleSplitScreen: (url: String?) -> Unit,
     private val chatWithWeb: (useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) -> Unit,
-    private val openWebSearch: (query: String) -> Unit,
+    private val openWebSearch: (query: String) -> Unit = {},
 ) {
     private var actionModeView: View? = null
+
+    /** Top edge of the current text selection, px in the root layout. */
+    private var selectionTopPx = 0
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -81,12 +84,11 @@ class ActionModeDelegate(
                         }
                     }
 
-                    GoogleTranslate, DeeplTranslate, Papago, Naver -> {
+                    GoogleTranslate, DeeplTranslate -> {
                         val api =
                             if (GoogleTranslate == state) TRANSLATE_API.GOOGLE
-                            else if (Papago == state) TRANSLATE_API.PAPAGO
                             else if (DeeplTranslate == state) TRANSLATE_API.DEEPL
-                            else TRANSLATE_API.NAVER
+                            else TRANSLATE_API.GOOGLE
                         translationViewModel.updateTranslateMethod(api)
 
                         activity.lifecycleScope.launch {
@@ -144,7 +146,7 @@ class ActionModeDelegate(
         activity.lifecycleScope.launch {
             actionModeMenuViewModel.clickedPoint.collect { point ->
                 val view = actionModeView ?: return@collect
-                ViewUnit.updateViewPosition(view, point)
+                placeActionModeView(view, point)
             }
         }
 
@@ -155,11 +157,11 @@ class ActionModeDelegate(
                     val point = actionModeMenuViewModel.clickedPoint.value
                     if (view.width == 0 || view.height == 0) {
                         view.post {
-                            ViewUnit.updateViewPosition(view, point)
+                            placeActionModeView(view, point)
                             view.visibility = VISIBLE
                         }
                     } else {
-                        ViewUnit.updateViewPosition(view, point)
+                        placeActionModeView(view, point)
                         view.visibility = VISIBLE
                     }
                 } else {
@@ -197,63 +199,63 @@ class ActionModeDelegate(
 
     fun onActionModeStarted(mode: ActionMode) {
         val isTextEditMode = ViewUnit.isTextEditMode(activity, mode.menu)
-
-        if (config.ui.showDefaultActionMenu && !isTextEditMode) {
-            redirectWebSearchToEinkBro(mode)
-        }
-
-        if (remoteConnViewModel.isSendingTextSearch && !isTextEditMode) {
-            mode.hide(1000000)
-            mode.menu.clear()
-            mode.finish()
-
-            activity.lifecycleScope.launch {
-                val keyword = getFocusedWebView().getSelectedText()
-                val keywordWithContext = getFocusedWebView().getSelectedTextWithContext()
-                val action = config.ai.gptActionList.firstOrNull { it.name == config.ai.remoteQueryActionName }
-                val constructedUrlString =
-                    if (action != null) {
-                        val actionString = json.encodeToString(serializer = ChatGPTActionInfo.serializer(), action)
-                        "action|||$keywordWithContext|||$actionString"
-                    } else {
-                        externalSearchViewModel.generateSearchUrl(keyword)
-                    }
-                remoteConnViewModel.sendTextSearch(constructedUrlString)
+        if (isTextEditMode || (config.ui.showDefaultActionMenu && !remoteConnViewModel.isSendingTextSearch)) {
+            if (config.ui.showDefaultActionMenu && !isTextEditMode) {
+                redirectWebSearchToEinkBro(mode)
+            }
+            if (!actionModeMenuViewModel.isInActionMode()) {
+                actionModeMenuViewModel.updateActionMode(mode)
             }
             return
         }
 
-        if (!config.ui.showDefaultActionMenu && !isTextEditMode && isInSplitSearchMode()) {
-            mode.hide(1000000)
-            mode.menu.clear()
-
-            activity.lifecycleScope.launch {
-                toggleSplitScreen(splitSearchViewModel.getUrl(browserState.ebWebView.getSelectedText()))
-            }
-
-            mode.finish()
-            return
-        }
-
-        if (!actionModeMenuViewModel.isInActionMode()) {
+        if (!actionModeMenuViewModel.isInActionMode() || remoteConnViewModel.isSendingTextSearch || isInSplitSearchMode()) {
             actionModeMenuViewModel.updateActionMode(mode)
+            mode.hide(1000000)
+            mode.menu.clear()
+            mode.finish()
 
-            if (!config.ui.showDefaultActionMenu && !isTextEditMode) {
-                mode.hide(1000000)
-                mode.menu.clear()
-                mode.finish()
-
-                activity.lifecycleScope.launch {
-                    actionModeMenuViewModel.updateSelectedText(HelperUnit.unescapeJava(getFocusedWebView().getSelectedText()))
-                    showActionModeView(translationViewModel) {
-                        getFocusedWebView().removeTextSelection()
-                    }
-                }
+            activity.lifecycleScope.launch {
+                val webView = getFocusedWebView()
+                showSelectionActions(webView, webView.getSelectedText())
             }
         }
+        mode.menu.clear()
+    }
 
-        if (!config.ui.showDefaultActionMenu && !isTextEditMode) {
-            mode.menu.clear()
+    fun onMouseSelection(webView: EBWebView) {
+        if (config.ui.showDefaultActionMenu && !remoteConnViewModel.isSendingTextSearch) return
+        activity.lifecycleScope.launch {
+            if (webView.isEditingText()) {
+                actionModeMenuViewModel.hide()
+                return@launch
+            }
+            val text = webView.getSelectedText()
+            if (webView !== getFocusedWebView()) return@launch
+            if (text.isBlank()) {
+                actionModeMenuViewModel.finish()
+            } else {
+                showSelectionActions(webView, text)
+            }
+        }
+    }
+
+    private suspend fun showSelectionActions(webView: EBWebView, selectedText: String) {
+        if (remoteConnViewModel.isSendingTextSearch) {
+            val keywordWithContext = webView.getSelectedTextWithContext()
+            val action = config.ai.gptActionList.firstOrNull { it.name == config.ai.remoteQueryActionName }
+            val constructedUrlString = if (action != null) {
+                val actionString = json.encodeToString(serializer = ChatGPTActionInfo.serializer(), action)
+                "action|||$keywordWithContext|||$actionString"
+            } else {
+                externalSearchViewModel.generateSearchUrl(selectedText)
+            }
+            remoteConnViewModel.sendTextSearch(constructedUrlString)
+        } else if (!config.ui.showDefaultActionMenu && isInSplitSearchMode()) {
+            toggleSplitScreen(splitSearchViewModel.getUrl(selectedText))
+        } else {
+            actionModeMenuViewModel.updateSelectedText(HelperUnit.unescapeJava(selectedText))
+            showActionModeView(translationViewModel) { getFocusedWebView().removeTextSelection() }
         }
     }
 
@@ -351,10 +353,25 @@ class ActionModeDelegate(
         actionModeMenuViewModel.show()
     }
 
+    /**
+     * Puts the selection menu above the selected text, where the hand dragging
+     * the selection handles is not in the way; [belowPoint] (under the
+     * selection) is the fallback when there is no room above.
+     */
+    private fun placeActionModeView(view: View, belowPoint: Point) {
+        // updateViewPosition offsets the view by 10dp, so subtract it here to
+        // end up SELECTION_GAP_DP above the selection, mirroring the gap below.
+        val aboveY = selectionTopPx - view.height -
+            ViewUnit.dpToPixel(SELECTION_GAP_DP + 10).toInt()
+        val point = if (view.height > 0 && aboveY >= 0) Point(belowPoint.x, aboveY) else belowPoint
+        ViewUnit.updateViewPosition(view, point)
+    }
+
     fun updateSelectionRect(left: Float, top: Float, right: Float, bottom: Float) {
+        selectionTopPx = ViewUnit.dpToPixel(top.toInt()).toInt()
         val newPoint = Point(
             ViewUnit.dpToPixel(right.toInt()).toInt(),
-            ViewUnit.dpToPixel(bottom.toInt() + 16).toInt()
+            ViewUnit.dpToPixel(bottom.toInt() + SELECTION_GAP_DP).toInt()
         )
         if (kotlin.math.abs(newPoint.x - actionModeMenuViewModel.clickedPoint.value.x) > ViewUnit.dpToPixel(15) ||
             kotlin.math.abs(newPoint.y - actionModeMenuViewModel.clickedPoint.value.y) > ViewUnit.dpToPixel(15)
@@ -388,7 +405,9 @@ class ActionModeDelegate(
     val actionModeViewRef: View?
         get() = actionModeView
 
-    private companion object {
-        val WEB_SEARCH_RESOURCE_NAMES = setOf("select_action_menu_web_search", "websearch")
+    companion object {
+        /** Space between the selection and the menu, above or below it. */
+        private const val SELECTION_GAP_DP = 16
+        private val WEB_SEARCH_RESOURCE_NAMES = setOf("select_action_menu_web_search", "websearch")
     }
 }

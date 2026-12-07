@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Päivitä kuvake</string>
+    <string name="toast_favicon_not_found">Tälle sivustolle ei löytynyt kuvaketta</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -370,6 +372,8 @@
     <string name="setting_summary_external_search_pop">Hae ponnahdusikkunasanakirjana (sopii lukusovellusten sanakirjaintegraatioon)</string>
     <string name="setting_summary_gemini_key">Syötä Gemini API -avain</string>
     <string name="setting_summary_gemini_model_name">Syötä Gemini-mallin nimi (oletus: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini-litterointimalli</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Malli tekstityksettömien videoiden litterointiin; sen on hyväksyttävä videosyöte (oletus: gemini-3.5-flash)</string>
     <string name="setting_summary_gpt_audio_model_name">Saatavilla olevat vaihtoehdot: tts-1 (oletus), tts-1-hd, gpt-4o-mini-tts</string>
     <string name="setting_summary_gpt_model_name">Oletus on gpt-4.1. Syötä muu mallinimi tarvittaessa</string>
     <string name="setting_summary_gpt_prompt_for_tts">Ohjeet kun gpt-4o-mini-tts-mallia käytetään.</string>
@@ -563,6 +567,7 @@
     <string name="site_settings_other_rules">Muut säännöt tällä sivustolla</string>
     <string name="site_settings_inherited_from">lähde: %1$s</string>
     <string name="site_settings_remove_rule">Poista sääntö</string>
+    <string name="site_rule_part_off">%1$s (pois)</string>
     <string name="site_settings_reset_to_inherited">Palauta kaikki perityiksi</string>
     <string name="setting_title_site_rules">Määritetyt sivustot</string>
     <string name="setting_summary_site_rules">Tarkastele, muokkaa tai poista sivustokohtaisia asetuksia käymättä jokaisella sivustolla</string>
@@ -579,6 +584,7 @@
     <string name="drive_not_configured">Tässä versiossa ei ole määritetty Google OAuth -asiakasta</string>
     <string name="gemini_transcribing_note">Tekstityksiä ei löytynyt. Videota litteroidaan Geminillä… tämä voi kestää muutaman minuutin.</string>
     <string name="video_transcription_failed">Videon litterointi epäonnistui: %1$s</string>
+    <string name="page_crashed_reloading">Sivu kaatui. Ladataan uudelleen…</string>
     <string name="chat_no_web_content">Tällä sivulla ei ole luettavaa sisältöä keskustelua varten</string>
     <string name="setting_test_connection">Testaa yhteys</string>
     <string name="setting_summary_test_connection">Lähettää pienen testipyynnön yllä olevalla avaimella ja mallilla</string>
@@ -590,4 +596,5 @@
     <string name="setting_summary_ui_theme">Korostusväri painikkeille, reunoille ja valintaikkunoille</string>
     <string name="setting_title_border">Reunus</string>
     <string name="setting_title_fill">Täyttö</string>
+    <string name="invert_color_keep_images">Pidä kuvat normaaleina</string>
 </resources>

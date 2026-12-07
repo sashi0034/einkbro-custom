@@ -28,6 +28,7 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.WindowInsetsCompat
+import info.plateaukao.einkbro.view.CenterExpandProgressBar
 import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.util.TranslationLanguage
@@ -74,29 +75,6 @@ object ViewUnit: KoinComponent {
 
     fun captureDrawingCache(view: View): Bitmap = view.withoutScrollbars {
         view.drawToBitmap()
-    }
-
-    @JvmStatic
-    fun capture(view: View, width: Float, height: Float): Bitmap {
-        val bitmap = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.WHITE)
-        val canvas = Canvas(bitmap)
-        val left = view.left
-        val top = view.top
-        val status = canvas.save()
-        canvas.translate(-left.toFloat(), -top.toFloat())
-        val scale = width / view.width
-        canvas.scale(scale, scale, left.toFloat(), top.toFloat())
-        view.withoutScrollbars { view.draw(canvas) }
-        canvas.restoreToCount(status)
-        val alphaPaint = Paint()
-        alphaPaint.color = Color.TRANSPARENT
-        canvas.drawRect(0f, 0f, 1f, height, alphaPaint)
-        canvas.drawRect(width - 1f, 0f, width, height, alphaPaint)
-        canvas.drawRect(0f, 0f, width, 1f, alphaPaint)
-        canvas.drawRect(0f, height - 1f, width, height, alphaPaint)
-        canvas.setBitmap(null)
-        return bitmap
     }
 
     @JvmStatic
@@ -228,19 +206,26 @@ object ViewUnit: KoinComponent {
         textView.text = language
     }
 
+    // setLayerType rebuilds the view's hardware layer, and this runs on every
+    // onPageFinished (which can fire several times per page) — skip it when
+    // the inversion state hasn't changed.
+    private val invertedViews = java.util.WeakHashMap<View, Boolean>()
+
     fun invertColor(view: View, shouldInvertColor: Boolean) {
-        val invertPaint: Paint = Paint().apply {
-            val colorMatrix = ColorMatrix(
-                floatArrayOf(
-                    -1f, 0f, 0f, 0f, 255f,
-                    0f, -1f, 0f, 0f, 255f,
-                    0f, 0f, -1f, 0f, 255f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-            colorFilter = ColorMatrixColorFilter(colorMatrix)
-        }
+        if (invertedViews[view] == shouldInvertColor) return
+        invertedViews[view] = shouldInvertColor
         if (shouldInvertColor) {
+            val invertPaint = Paint().apply {
+                val colorMatrix = ColorMatrix(
+                    floatArrayOf(
+                        -1f, 0f, 0f, 0f, 255f,
+                        0f, -1f, 0f, 0f, 255f,
+                        0f, 0f, -1f, 0f, 255f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+                colorFilter = ColorMatrixColorFilter(colorMatrix)
+            }
             view.setLayerType(LAYER_TYPE_HARDWARE, invertPaint)
         } else {
             view.setLayerType(LAYER_TYPE_HARDWARE, null)
@@ -329,6 +314,8 @@ object ViewUnit: KoinComponent {
         setAppbarHorizontalLayoutParams(binding)
         setProgressBarHorizontal(binding)
         binding.contentSeparator.visibility = android.view.View.VISIBLE
+        // toolbar below the band: edge line at the band's top, fill below it
+        binding.contentSeparator.edgeAtTop = true
         val constraintSet = ConstraintSet().apply {
             clone(binding.root)
             clear(binding.appBar.id, ConstraintSet.TOP)
@@ -395,6 +382,8 @@ object ViewUnit: KoinComponent {
         setAppbarHorizontalLayoutParams(binding)
         setProgressBarHorizontal(binding, atTop = true)
         binding.contentSeparator.visibility = android.view.View.VISIBLE
+        // toolbar above the band: edge line at the band's bottom, fill above it
+        binding.contentSeparator.edgeAtTop = false
         val constraintSet = ConstraintSet().apply {
             clone(binding.root)
             clear(binding.appBar.id, ConstraintSet.BOTTOM)
@@ -462,13 +451,18 @@ object ViewUnit: KoinComponent {
         binding: MainActivityLayout,
         primaryAtTop: Boolean,
     ) {
-        if (!config.ui.hasSecondToolbar) {
+        if (!config.ui.hasSecondToolbar || !binding.secondAppBarSupported) {
             setVisibility(binding.appBar2.id, View.GONE)
             setVisibility(binding.contentSeparator2.id, View.GONE)
             return
         }
-        setVisibility(binding.appBar2.id, binding.appBar.visibility)
-        setVisibility(binding.contentSeparator2.id, binding.appBar.visibility)
+        val secondVisibility =
+            if (binding.secondAppBarHiddenForSearch) View.GONE else binding.appBar.visibility
+        setVisibility(binding.appBar2.id, secondVisibility)
+        setVisibility(binding.contentSeparator2.id, secondVisibility)
+        // Mirror the primary bar's edge direction: appBar2 sits at the bottom when
+        // primaryAtTop (edge line at the band's top) and at the top otherwise.
+        binding.contentSeparator2.edgeAtTop = primaryAtTop
 
         clear(binding.appBar2.id, ConstraintSet.TOP)
         clear(binding.appBar2.id, ConstraintSet.BOTTOM)
@@ -644,10 +638,13 @@ object ViewUnit: KoinComponent {
         cs.constrainHeight(horizontalBar.id, barThickness)
         cs.connect(horizontalBar.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
         cs.connect(horizontalBar.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+        // Inset by the themed contentSeparator's 5dp band so the load line
+        // sits just past the border instead of drawing on top of it.
+        val borderBand = (5 * density).toInt()
         if (atTop) {
-            cs.connect(horizontalBar.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+            cs.connect(horizontalBar.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, borderBand)
         } else {
-            cs.connect(horizontalBar.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+            cs.connect(horizontalBar.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, borderBand)
         }
         cs.setVisibility(verticalBar.id, View.GONE)
         // ConstraintSet.clear() resets visibility to the default VISIBLE; restore the current value.

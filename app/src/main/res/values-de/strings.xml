@@ -17,6 +17,8 @@
     <string name="menu_openFav">Favorit öffnen</string>
     <string name="menu_openFav_newTab">Favorit in neuem Tab öffnen</string>
     <string name="menu_delete">Löschen</string>
+    <string name="menu_refresh_icon">Symbol aktualisieren</string>
+    <string name="toast_favicon_not_found">Kein Symbol für diese Website gefunden</string>
     <string name="menu_edit">Bearbeiten</string>
     <string name="menu_closeTab">Tab schließen</string>
     <string name="menu_download">Downloads öffnen</string>
@@ -439,6 +441,8 @@ Dies zu deaktivieren ist sicherer, schneller und spart Datenvolumen. Manche Inha
     <string name="setting_summary_other_model_name">Modellnamen für alternativen Server eingeben</string>
     <string name="setting_title_gemini_model_name">Gemini-Modellname</string>
     <string name="setting_summary_gemini_model_name">Gemini-Modellnamen eingeben (Standard: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Gemini-Transkriptionsmodell</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Modell zum Transkribieren von Videos ohne Untertitel; muss Videoeingabe unterstützen (Standard: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">KI-Ergebnisverlauf</string>
     <string name="setting_summary_gpt_query_list">Gespeicherte KI-Abfrageergebnisse</string>
     <string name="select_sentence">Satz auswählen</string>
@@ -556,6 +560,7 @@ Dies zu deaktivieren ist sicherer, schneller und spart Datenvolumen. Manche Inha
     <string name="site_settings_other_rules">Weitere Regeln für diese Website</string>
     <string name="site_settings_inherited_from">von %1$s</string>
     <string name="site_settings_remove_rule">Regel entfernen</string>
+    <string name="site_rule_part_off">%1$s (aus)</string>
     <string name="site_settings_reset_to_inherited">Alles auf Geerbt zurücksetzen</string>
     <string name="setting_title_site_rules">Konfigurierte Websites</string>
     <string name="setting_summary_site_rules">Website-Einstellungen prüfen, bearbeiten oder entfernen, ohne jede Website zu besuchen</string>
@@ -572,6 +577,7 @@ Dies zu deaktivieren ist sicherer, schneller und spart Datenvolumen. Manche Inha
     <string name="drive_not_configured">In diesem Build ist kein Google-OAuth-Client konfiguriert</string>
     <string name="gemini_transcribing_note">Keine Untertitel gefunden. Video wird mit Gemini transkribiert… das kann einige Minuten dauern.</string>
     <string name="video_transcription_failed">Videotranskription fehlgeschlagen: %1$s</string>
+    <string name="page_crashed_reloading">Seite abgestürzt. Wird neu geladen…</string>
     <string name="chat_no_web_content">Kein lesbarer Inhalt auf dieser Seite zum Chatten</string>
     <string name="setting_test_connection">Verbindung testen</string>
     <string name="setting_summary_test_connection">Sendet eine kleine Testanfrage mit dem obigen Schlüssel und Modell</string>
@@ -583,4 +589,5 @@ Dies zu deaktivieren ist sicherer, schneller und spart Datenvolumen. Manche Inha
     <string name="setting_summary_ui_theme">Akzentfarbe für Schaltflächen, Rahmen und Dialoge</string>
     <string name="setting_title_border">Rahmen</string>
     <string name="setting_title_fill">Füllung</string>
+    <string name="invert_color_keep_images">Bilder nicht invertieren</string>
 </resources>

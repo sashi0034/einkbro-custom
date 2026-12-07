@@ -17,6 +17,8 @@
     <string name="menu_openFav">Open Favorite</string>
     <string name="menu_openFav_newTab">Open Favorite in new tab</string>
     <string name="menu_delete">Delete</string>
+    <string name="menu_refresh_icon">Reîmprospătează pictograma</string>
+    <string name="toast_favicon_not_found">Nu s-a găsit nicio pictogramă pentru acest site</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_closeTab">Close tab</string>
     <string name="menu_download">Open downloads</string>
@@ -447,6 +449,8 @@
     <string name="setting_summary_other_model_name">Introduceți numele modelului pentru serverul alternativ</string>
     <string name="setting_title_gemini_model_name">Nume model Gemini</string>
     <string name="setting_summary_gemini_model_name">Introduceți numele modelului Gemini (implicit: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Model de transcriere Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model pentru transcrierea videoclipurilor fără subtitrări; trebuie să accepte intrare video (implicit: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Istoric rezultate IA</string>
     <string name="setting_summary_gpt_query_list">Rezultate IA salvate</string>
     <string name="select_sentence">Selectare propoziție</string>
@@ -564,6 +568,7 @@
     <string name="site_settings_other_rules">Alte reguli pe acest site</string>
     <string name="site_settings_inherited_from">de la %1$s</string>
     <string name="site_settings_remove_rule">Elimină regula</string>
+    <string name="site_rule_part_off">%1$s (dezactivat)</string>
     <string name="site_settings_reset_to_inherited">Resetează tot la moștenit</string>
     <string name="setting_title_site_rules">Site-uri configurate</string>
     <string name="setting_summary_site_rules">Examinați, editați sau eliminați setările per site fără a vizita fiecare site</string>
@@ -580,6 +585,7 @@
     <string name="drive_not_configured">Niciun client Google OAuth nu este configurat în această versiune</string>
     <string name="gemini_transcribing_note">Nu s-au găsit subtitrări. Se transcrie videoclipul cu Gemini… poate dura câteva minute.</string>
     <string name="video_transcription_failed">Transcrierea videoclipului a eșuat: %1$s</string>
+    <string name="page_crashed_reloading">Pagina s-a blocat. Se reîncarcă…</string>
     <string name="chat_no_web_content">Nu există conținut lizibil pe această pagină pentru chat</string>
     <string name="setting_test_connection">Testează conexiunea</string>
     <string name="setting_summary_test_connection">Trimite o mică solicitare de test cu cheia și modelul de mai sus</string>
@@ -591,4 +597,5 @@
     <string name="setting_summary_ui_theme">Culoare de accent pentru butoane, margini și dialoguri</string>
     <string name="setting_title_border">Margine</string>
     <string name="setting_title_fill">Umplere</string>
+    <string name="invert_color_keep_images">Păstrează imaginile normale</string>
 </resources>

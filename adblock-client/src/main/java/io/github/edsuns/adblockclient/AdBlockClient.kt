@@ -69,10 +69,18 @@ class AdBlockClient(override val id: String) : Client {
         preserveRules: Boolean
     ): Long
 
-    fun loadProcessedData(data: ByteArray) {
+    /**
+     * @return false when the stored blob is truncated or corrupt — the native
+     * engine refused it and the caller should discard the persisted data.
+     */
+    fun loadProcessedData(data: ByteArray): Boolean {
         val unpacked = RegexFilterSet.unpack(data)
         processedDataPointer = loadProcessedData(nativeClientPointer, data, unpacked.nativeLength)
+        if (processedDataPointer == 0L) {
+            return false
+        }
         regexFilters = unpacked.regexSet
+        return true
     }
 
     private external fun loadProcessedData(clientPointer: Long, data: ByteArray, length: Int): Long
@@ -135,10 +143,19 @@ class AdBlockClient(override val id: String) : Client {
     )
 
     private fun String.baseHost(): String? {
-        return Uri.parse(this).host?.removePrefix("www.")
+        lastBaseHost?.let { (url, host) -> if (url == this) return host }
+        val host = Uri.parse(this).host?.removePrefix("www.")
+        lastBaseHost = this to host
+        return host
     }
 
     companion object {
+        // The document URL is identical across the per-list matches() calls of
+        // one request, and across most requests of a page — cache the last
+        // parse instead of running Uri.parse per client per subresource.
+        @Volatile
+        private var lastBaseHost: Pair<String, String?>? = null
+
         init {
             System.loadLibrary("adblock-client")
         }

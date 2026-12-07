@@ -4,8 +4,13 @@ import android.content.res.Configuration
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.EinkImageMode
 import info.plateaukao.einkbro.preference.FontType
+import info.plateaukao.einkbro.data.remote.JevReaderRepository
 import info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class WebViewReaderHelper(
     private val webView: EBWebView,
@@ -20,6 +25,8 @@ class WebViewReaderHelper(
     // disabling vertical read knows to leave reader mode entirely rather than
     // fall back to the horizontal reader view the user hadn't asked for.
     private var verticalActivatedReaderMode = false
+    private val smartReaderScope = CoroutineScope(Dispatchers.Main)
+    private var readerRequest = 0
 
     fun toggleVerticalRead() {
         isVerticalRead = !isVerticalRead
@@ -64,6 +71,7 @@ class WebViewReaderHelper(
     fun shouldUseReaderFont(): Boolean = isReaderModeOn || webView.isTranslatePage
 
     fun toggleReaderMode(isVertical: Boolean = false) {
+        val request = ++readerRequest
         isReaderModeOn = !isReaderModeOn
         if (isReaderModeOn) {
             // Keep the vertical flag in lockstep with the mode we're entering, so
@@ -71,12 +79,33 @@ class WebViewReaderHelper(
             // dialog re-parsing the page) preserve vertical read.
             isVerticalRead = isVertical
             webView.jsBridge.evaluateMozReaderModeJs(isVertical) {
-                webView.jsBridge.replaceWithReaderModeBody(config.display.readerKeepExtraContent) { _ ->
-                    if (isVertical) {
-                        applyVerticalTextProcessing()
-                    } else {
-                        updateReaderSettingsStyle()
+                val render: (List<String>) -> Unit = { excluded ->
+                    if (request == readerRequest && isReaderModeOn && isVerticalRead == isVertical) {
+                        webView.jsBridge.replaceWithReaderModeBody(config.display.readerKeepExtraContent, { _ ->
+                            if (isVertical) {
+                                applyVerticalTextProcessing()
+                            } else {
+                                updateReaderSettingsStyle()
+                            }
+                        }, excluded)
                     }
+                }
+                val key = config.ai.jevApiKey.trim()
+                if (config.ai.smartReaderMode && key.isNotEmpty()) {
+                    webView.jsBridge.collectSmartReaderCandidates { raw ->
+                        val snapshot = try { JSONObject(JSONObject("{\"value\":$raw}").getString("value")) } catch (_: Exception) { null }
+                        if (snapshot == null) {
+                            render(emptyList())
+                        } else {
+                            val pageUrl = webView.url
+                            smartReaderScope.launch {
+                                val excluded = JevReaderRepository().excludedBlocks(key, snapshot)
+                                if (webView.url == pageUrl) render(excluded)
+                            }
+                        }
+                    }
+                } else {
+                    render(emptyList())
                 }
             }
             webView.settings.textZoom = config.display.readerFontSize
@@ -88,6 +117,7 @@ class WebViewReaderHelper(
 
     fun exitReaderModeAtSourceEnd() {
         if (!isReaderModeOn) return
+        ++readerRequest
         isReaderModeOn = false
         exitReaderMode(atSourceEnd = true)
     }
@@ -212,7 +242,7 @@ class WebViewReaderHelper(
     }
 
     fun updateCssStyle() {
-        val url = webView.url.orEmpty()
+        val url = webView.url?.takeIf { it.isNotEmpty() } ?: webView.currentPageUrl.orEmpty()
         val fontType = if (shouldUseReaderFont()) config.display.readerFontType else config.getFontType(url)
         val isBlackFont = config.getBlackFontStyle(url)
         val isBoldFont = config.getBoldFontStyle(url)
@@ -230,14 +260,15 @@ class WebViewReaderHelper(
             FontType.JA_MINCHO -> WebViewJsBridge.JA_MINCHO_FONT_CSS
             FontType.KO_GAMJA -> WebViewJsBridge.KO_GAMJA_FONT_CSS
         }
+        val forceWhiteBackground = config.whiteBackground(url) || config.getWebViewDarkMode(url) == false
 
         val cssStyle = fontCss +
                 (if (isBlackFont) WebViewJsBridge.MAKE_TEXT_BLACK_CSS else "") +
-                (if (config.whiteBackground(url)) WebViewJsBridge.WHITE_BACKGROUND_CSS else "") +
+                (if (forceWhiteBackground) WebViewJsBridge.WHITE_BACKGROUND_CSS else "") +
                 (if (isBoldFont)
                     WebViewJsBridge.BOLD_FONT_CSS.replace("value", "$boldness") else "") +
                 (if (isEpubReaderMode) loadAssetFile("readerview.css") else "") +
-                einkImageFilterCss() +
+                einkImageFilterCss(url) +
                 config.getCustomCss(url).orEmpty()
         // Always update, even when blank: an empty blob clears the slot, which
         // is how reverting to system default font (or turning styles off)
@@ -246,19 +277,38 @@ class WebViewReaderHelper(
     }
 
     /**
-     * FAST e-ink image mode: adjust images with a render-time CSS filter
-     * instead of re-encoding them at the network layer (see EinkImageMode).
-     * Roughly matches the DEEP pipeline's tone/saturation lift.
+     * FAST e-ink image mode and/or counter-inversion for images when page color
+     * inversion is active with [DisplayConfig.invertColorKeepImages] enabled.
+     * In FAST mode, tone/saturation lift runs before `invert(1)` so adjustments
+     * happen in normal color space before Android's layer inversion flips it back.
      */
-    private fun einkImageFilterCss(): String {
-        if (config.display.einkImageMode != EinkImageMode.FAST) return ""
-        val strength = config.display.einkImageAdjustment.strength
-        if (strength <= 0) return ""
-        val t = strength / 100.0
-        val brightness = String.format(Locale.ROOT, "%.3f", 1.0 + 0.15 * t)
-        val contrast = String.format(Locale.ROOT, "%.3f", 1.0 + 0.2 * t)
-        val saturate = String.format(Locale.ROOT, "%.3f", 1.0 + 0.8 * t)
-        return "img { filter: brightness($brightness) contrast($contrast) saturate($saturate) !important; }"
+    private fun einkImageFilterCss(url: String): String {
+        val keepImagesNormal = config.hasInvertedColor(url) && config.display.invertColorKeepImages
+        val fastStrength = if (config.display.einkImageMode == EinkImageMode.FAST) {
+            config.display.einkImageAdjustment.strength
+        } else {
+            0
+        }
+        if (!keepImagesNormal && fastStrength <= 0) return ""
+
+        val fastFilter = if (fastStrength > 0) {
+            val t = fastStrength / 100.0
+            val brightness = String.format(Locale.ROOT, "%.3f", 1.0 + 0.15 * t)
+            val contrast = String.format(Locale.ROOT, "%.3f", 1.0 + 0.2 * t)
+            val saturate = String.format(Locale.ROOT, "%.3f", 1.0 + 0.8 * t)
+            "brightness($brightness) contrast($contrast) saturate($saturate)"
+        } else {
+            ""
+        }
+
+        return when {
+            keepImagesNormal && fastFilter.isNotEmpty() ->
+                "img { filter: $fastFilter invert(1) !important; } video { filter: invert(1) !important; }"
+            keepImagesNormal ->
+                "img, video { filter: invert(1) !important; }"
+            else ->
+                "img { filter: $fastFilter !important; }"
+        }
     }
 
     private fun getCustomFontCss(): String {

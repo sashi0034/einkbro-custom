@@ -17,6 +17,8 @@
     <string name="menu_openFav">Obrir pàgina d\'inici</string>
     <string name="menu_openFav_newTab">Obrir pàgina d\'inici en una nova pestanya</string>
     <string name="menu_delete">Eliminar</string>
+    <string name="menu_refresh_icon">Actualitza la icona</string>
+    <string name="toast_favicon_not_found">No s\'ha trobat cap icona per a aquest lloc</string>
     <string name="menu_edit">Editar</string>
     <string name="menu_closeTab">Tancar pestanya</string>
     <string name="menu_download">Descàrregues</string>
@@ -453,6 +455,8 @@
     <string name="setting_summary_other_model_name">Introduïu el nom del model per al servidor alternatiu</string>
     <string name="setting_title_gemini_model_name">Nom del model Gemini</string>
     <string name="setting_summary_gemini_model_name">Introduïu el nom del model Gemini (per defecte: gemini-3.5-flash-lite)</string>
+    <string name="setting_title_gemini_transcribe_model_name">Model de transcripció de Gemini</string>
+    <string name="setting_summary_gemini_transcribe_model_name">Model per transcriure vídeos sense subtítols; ha d\'acceptar entrada de vídeo (per defecte: gemini-3.5-flash)</string>
     <string name="setting_title_gpt_query_list">Historial de resultats d\'IA</string>
     <string name="setting_summary_gpt_query_list">Resultats de consultes d\'IA desats</string>
     <string name="select_sentence">Seleccionar frase</string>
@@ -554,6 +558,7 @@
     <string name="site_settings_other_rules">Altres regles en aquest lloc</string>
     <string name="site_settings_inherited_from">de %1$s</string>
     <string name="site_settings_remove_rule">Elimina la regla</string>
+    <string name="site_rule_part_off">%1$s (desactivat)</string>
     <string name="site_settings_reset_to_inherited">Restableix tot a l\'heretat</string>
     <string name="setting_title_site_rules">Llocs configurats</string>
     <string name="setting_summary_site_rules">Revisa, edita o elimina la configuració per lloc sense visitar cada lloc</string>
@@ -570,6 +575,7 @@
     <string name="drive_not_configured">No hi ha cap client OAuth de Google configurat en aquesta compilació</string>
     <string name="gemini_transcribing_note">No s\'han trobat subtítols. S\'està transcrivint el vídeo amb Gemini… pot trigar uns minuts.</string>
     <string name="video_transcription_failed">La transcripció del vídeo ha fallat: %1$s</string>
+    <string name="page_crashed_reloading">La pàgina ha fallat. Es torna a carregar…</string>
     <string name="chat_no_web_content">No hi ha contingut llegible en aquesta pàgina per conversar-hi</string>
     <string name="setting_test_connection">Prova la connexió</string>
     <string name="setting_summary_test_connection">Envia una petita sol·licitud de prova amb la clau i el model anteriors</string>
@@ -581,4 +587,5 @@
     <string name="setting_summary_ui_theme">Color d\'accent per a botons, vores i diàlegs</string>
     <string name="setting_title_border">Vora</string>
     <string name="setting_title_fill">Farciment</string>
+    <string name="invert_color_keep_images">Mantenir les imatges normals</string>
 </resources>
