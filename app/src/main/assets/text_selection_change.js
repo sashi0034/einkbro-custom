@@ -2,7 +2,7 @@
             function getSelectionPositionInWebView() {
     let selection = window.getSelection();
 
-    if (selection && selection.rangeCount > 0) {
+    if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
         let range = selection.getRangeAt(0);
         let startNode = range.startContainer;
         let startOffset = range.startOffset;
@@ -12,13 +12,15 @@
         let start = getRectInWebView(startNode, startOffset);
         let end = getRectInWebView(endNode, endOffset);
 
-            // Send anchor position to Android
-            if (selection.toString() != selectedText) {
-                selectedText = selection.toString();
-                if (selectedText.length > 0) {
-                    androidApp.getAnchorPosition(start.left, start.top, end.right, end.bottom);
-                }
+        // Send anchor position to Android
+        if (selection.toString() != selectedText) {
+            selectedText = selection.toString();
+            if (selectedText.length > 0) {
+                androidApp.getAnchorPosition(start.left, start.top, end.right, end.bottom);
             }
+        }
+    } else {
+        selectedText = "";
     }
 }
 

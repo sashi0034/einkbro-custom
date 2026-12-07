@@ -318,6 +318,45 @@ leaves no way out of the tab but the toolbar.
 Files: `browser/BrowserController.kt`, `activity/BrowserActivity.kt`,
 `activity/WebAppActivity.kt`, `activity/KeyHandler.kt`.
 
+## 13. Automatic inline BOOX dictionary overlay in Reader Mode
+
+When **Show Default Selected Text Menu** (`showDefaultActionMenu`) is enabled
+and a page is in **Reader Mode** (`EBWebView.isReaderModeOn`), selecting text
+on a BOOX device automatically displays an inline dictionary card alongside
+Android's native text-selection menu — matching NeoReader's lookup workflow
+without needing to tap "Dictionary" every time.
+
+- **BOOX ContentProvider query**: `OnyxDictionaryProvider` (behind an
+  `InlineDictionaryProvider` interface) resolves
+  `content://com.onyx.dict.DictionaryProvider` and reads the UTF-8 JSON results
+  from `resultFileFd` (retrying briefly while BOOX cold-starts with
+  `state == 2`). On non-BOOX devices, `isAvailable()` returns `false` and the
+  overlay stays dormant with zero overhead.
+- **Opposite-half placement**: `WebViewJsBridge.getSelectionForDictionary()`
+  reports the selection text and its vertical center ratio in the visible
+  viewport; selections in the lower half place the card at the top of
+  `MainContentLayout`, and selections in the upper half place it at the bottom.
+- **Non-focusable e-ink UI**: `InlineDictionaryOverlay` lives inside
+  `MainContentLayout` with `FOCUS_BLOCK_DESCENDANTS`, `elevation = 0f`, a crisp
+  4-sided foreground border (so the inner `WebView` never overdraws it), bold +
+  underline dictionary tabs named after the storage filename without extension
+  (`dictPath`/`files` stem, falling back to `name`), hairline dividers, an
+  external BOOX dictionary shortcut (`辞書`), and a close (`×`) button. Opening,
+  scrolling, or switching tabs leaves Android's floating ActionMode intact.
+- **Guards & lifecycle**: Blank, multi-line, or >40-character selections and
+  editable-field menus do not trigger lookup. Handle drags debounce at 250ms;
+  selection clear, page turns, reload, tab switch, leaving Reader Mode, `Back`,
+  and `onPause` dismiss the card and cancel in-flight queries. No preference
+  toggle is added.
+
+Files: `unit/InlineDictionaryProvider.kt` (new),
+`view/InlineDictionaryOverlay.kt` (new), `view/MainContentLayout.kt`,
+`view/WebViewJsBridge.kt`, `view/EBWebView.kt`,
+`activity/delegates/ActionModeDelegate.kt`, `activity/delegates/TabManager.kt`,
+`activity/BrowserActivity.kt`, `assets/text_selection_change.js`,
+`AndroidManifest.xml`, `res/values/ids.xml`,
+`test/.../unit/InlineDictionaryProviderTest.kt` (new).
+
 
 ---
 

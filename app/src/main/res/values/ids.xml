@@ -22,4 +22,5 @@
     <item name="app_bar_2" type="id" />
     <item name="compose_icon_bar_2" type="id" />
     <item name="content_separator_2" type="id" />
+    <item name="inline_dictionary_overlay" type="id" />
 </resources>

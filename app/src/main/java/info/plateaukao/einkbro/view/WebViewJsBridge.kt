@@ -10,9 +10,15 @@ import info.plateaukao.einkbro.preference.TranslationTextStyle
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile
 import java.io.IOException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
+
+data class SelectionForDictionary(
+    val text: String,
+    val centerRatio: Float,
+)
 
 /**
  * Handles all JavaScript injection, CSS injection, and JS-based interactions for EBWebView.
@@ -75,6 +81,41 @@ class WebViewJsBridge(private val webView: WebView) {
             continuation.resume(value.substring(1, value.length - 1))
         }
     }
+
+    /**
+     * Reads the active DOM selection text together with its vertical center as a
+     * fraction of the visible viewport height (0.0 = top, 1.0 = bottom).
+     */
+    suspend fun getSelectionForDictionary(): SelectionForDictionary? =
+        suspendCancellableCoroutine { continuation ->
+            val js = """
+                (function() {
+                    var sel = window.getSelection();
+                    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+                    var text = sel.toString();
+                    var rect = sel.getRangeAt(0).getBoundingClientRect();
+                    var vv = window.visualViewport;
+                    var h = (vv && vv.height) || window.innerHeight || 1;
+                    var top = vv ? (rect.top - vv.offsetTop) : rect.top;
+                    var bottom = vv ? (rect.bottom - vv.offsetTop) : rect.bottom;
+                    var ratio = ((top + bottom) / 2) / h;
+                    return JSON.stringify({ text: text, centerRatio: ratio });
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(js) { raw ->
+                if (!continuation.isActive) return@evaluateJavascript
+                val parsed = runCatching {
+                    if (raw == null || raw == "null") return@runCatching null
+                    val decoded = JSONObject("{\"v\":$raw}").optString("v")
+                    if (decoded.isBlank() || decoded == "null") return@runCatching null
+                    val obj = JSONObject(decoded)
+                    val text = obj.optString("text")
+                    val ratio = obj.optDouble("centerRatio", 0.5).toFloat().coerceIn(0f, 1f)
+                    SelectionForDictionary(text = text, centerRatio = ratio)
+                }.getOrNull()
+                continuation.resume(parsed)
+            }
+        }
 
     fun selectSentence(point: Point) =
         evaluateJsFile("select_sentence.js") {

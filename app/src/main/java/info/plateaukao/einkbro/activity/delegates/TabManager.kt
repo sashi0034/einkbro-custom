@@ -47,6 +47,7 @@ class TabManager(
     private val addHistoryAction: (String, String) -> Unit,
     private val adFilterProvider: () -> AdFilter,
     private val updateLanguageLabel: () -> Unit,
+    private val onTabChanged: () -> Unit = {},
 ) {
     private var preloadedWebView: EBWebView? = null
     private val dialogManager: DialogManager by lazy { DialogManager(activity) }
@@ -226,6 +227,7 @@ class TabManager(
         val currentAlbumController = state.currentAlbumController
         if (currentAlbumController != null) {
             if (currentAlbumController == controller) {
+                onTabChanged()
                 val ebWebView = state.ebWebView
                 if (ebWebView.isAtTop()) {
                     ebWebView.reload()
@@ -258,6 +260,7 @@ class TabManager(
         controllerView.bringToFront()
 
         state.binding.activityMainContent.pageTurnMarker.clear()
+        onTabChanged()
         state.currentAlbumController = (controller)
         // Activation can load a restored URL and trigger callbacks immediately.
         // Publish the navigation target before any of those callbacks run.

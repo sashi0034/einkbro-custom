@@ -367,6 +367,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             addHistoryAction = { title, url -> addHistory(title, url) },
             adFilterProvider = { adFilter },
             updateLanguageLabel = { translationDelegate.updateLanguageLabel() },
+            onTabChanged = { actionModeDelegate.hideInlineDictionary() },
         )
     }
 
@@ -580,22 +581,37 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun newATab() = tabManager.newATab(searchOnSite, { hideSearchPanel() }, { focusOnInput() })
     override fun duplicateTab() = tabManager.duplicateTab()
     override fun refreshAction() {
+        actionModeDelegate.hideInlineDictionary()
         if (ebWebView.isLoadFinish && ebWebView.url?.isNotEmpty() == true) ebWebView.reload()
         else ebWebView.stopLoading()
     }
 
     override fun isAtTop(): Boolean = ebWebView.isAtTop()
-    override fun jumpToTop() = ebWebView.jumpToTop()
-    override fun jumpToBottom() = ebWebView.jumpToBottom()
-    override fun pageDown() = ebWebView.pageDownWithNoAnimation()
-    override fun pageUp() = ebWebView.pageUpWithNoAnimation()
+    override fun jumpToTop() {
+        actionModeDelegate.hideInlineDictionary()
+        ebWebView.jumpToTop()
+    }
+    override fun jumpToBottom() {
+        actionModeDelegate.hideInlineDictionary()
+        ebWebView.jumpToBottom()
+    }
+    override fun pageDown() {
+        actionModeDelegate.hideInlineDictionary()
+        ebWebView.pageDownWithNoAnimation()
+    }
+    override fun pageUp() {
+        actionModeDelegate.hideInlineDictionary()
+        ebWebView.pageUpWithNoAnimation()
+    }
     override fun toggleReaderMode() {
+        actionModeDelegate.hideInlineDictionary()
         ebWebView.toggleReaderMode()
         // isReaderModeOn flips synchronously, but it is not a preference, so the
         // toolbar icon has to be told to re-read it.
         composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
     }
     override fun toggleVerticalRead() {
+        actionModeDelegate.hideInlineDictionary()
         ebWebView.toggleVerticalRead()
         composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
     }
@@ -682,12 +698,14 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun dismissActionMode() = actionModeDelegate.dismissActionMode()
 
     override fun exitReaderModeAtSourceEnd() {
+        actionModeDelegate.hideInlineDictionary()
         ebWebView.exitReaderModeAtSourceEnd()
         composeToolbarViewController.updateIcons(ToolbarAction.ReaderMode)
     }
 
     override fun handleBackKey(fromSystemBack: Boolean) {
         ViewUnit.hideKeyboard(this)
+        if (actionModeDelegate.hideInlineDictionaryIfVisible()) return
         if (chromeSetupDelegate.overviewDialogController.isVisible()) hideOverview()
         if (fullscreenDelegate.fullscreenHolder != null) {
             onHideCustomView()
@@ -1054,6 +1072,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         config.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
         chromeSetupDelegate.dispose()
         keyHandler.dispose()
+        actionModeDelegate.onDestroy()
         super.onDestroy()
     }
 

@@ -1212,6 +1212,9 @@ open class EBWebView(
 
     suspend fun getSelectedText(): String = jsBridge.getSelectedText()
 
+    suspend fun getSelectionForDictionary(): SelectionForDictionary? =
+        jsBridge.getSelectionForDictionary()
+
     suspend fun isEditingText(): Boolean = jsBridge.isEditingText()
 
     fun selectSentence(point: Point) = jsBridge.selectSentence(point)

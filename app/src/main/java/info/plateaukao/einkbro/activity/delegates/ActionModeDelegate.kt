@@ -24,10 +24,15 @@ import info.plateaukao.einkbro.preference.GptActionDisplay
 import info.plateaukao.einkbro.preference.GptActionScope
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.HelperUnit
+import info.plateaukao.einkbro.unit.InlineDictionaryProvider
+import info.plateaukao.einkbro.unit.InlineDictionaryResult
 import info.plateaukao.einkbro.unit.IntentUnit
+import info.plateaukao.einkbro.unit.OnyxDictionaryProvider
 import info.plateaukao.einkbro.unit.ViewUnit
+import info.plateaukao.einkbro.unit.normalizeInlineDictionaryKeyword
 import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.EBWebView
+import info.plateaukao.einkbro.view.InlineDictionaryOverlay
 import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.view.compose.MyTheme
 import info.plateaukao.einkbro.view.dialog.compose.ActionModeMenu
@@ -41,7 +46,11 @@ import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import info.plateaukao.einkbro.database.Article
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.Highlight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class ActionModeDelegate(
@@ -61,11 +70,19 @@ class ActionModeDelegate(
     private val toggleSplitScreen: (url: String?) -> Unit,
     private val chatWithWeb: (useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) -> Unit,
     private val openWebSearch: (query: String) -> Unit = {},
+    private val inlineDictionaryProvider: InlineDictionaryProvider = OnyxDictionaryProvider(),
 ) {
     private var actionModeView: View? = null
 
     /** Top edge of the current text selection, px in the root layout. */
     private var selectionTopPx = 0
+
+    private var inlineDictionaryJob: Job? = null
+    private var inlineDictionaryOverlayWired = false
+    private var isDefaultSelectionModeActive = false
+    private var lastDisplayedKeyword: String? = null
+    private var lastInlineDictPlacement: InlineDictionaryOverlay.Placement =
+        InlineDictionaryOverlay.Placement.BOTTOM
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -202,12 +219,17 @@ class ActionModeDelegate(
         if (isTextEditMode || (config.ui.showDefaultActionMenu && !remoteConnViewModel.isSendingTextSearch)) {
             if (config.ui.showDefaultActionMenu && !isTextEditMode) {
                 redirectWebSearchToEinkBro(mode)
+                isDefaultSelectionModeActive = true
+                scheduleInlineDictionaryLookup(getFocusedWebView(), debounceMs = 0L)
+            } else {
+                hideInlineDictionary()
             }
             if (!actionModeMenuViewModel.isInActionMode()) {
                 actionModeMenuViewModel.updateActionMode(mode)
             }
             return
         }
+        hideInlineDictionary()
 
         if (!actionModeMenuViewModel.isInActionMode() || remoteConnViewModel.isSendingTextSearch || isInSplitSearchMode()) {
             actionModeMenuViewModel.updateActionMode(mode)
@@ -384,22 +406,173 @@ class ActionModeDelegate(
             ViewUnit.dpToPixel(left.toInt() - 1).toInt(),
             ViewUnit.dpToPixel(top.toInt() + 1).toInt()
         )
+
+        // Called from WebView's JavaBridge background thread when selection handles move.
+        if (isDefaultSelectionModeActive && config.ui.showDefaultActionMenu) {
+            activity.lifecycleScope.launch(Dispatchers.Main) {
+                if (isDefaultSelectionModeActive) {
+                    scheduleInlineDictionaryLookup(getFocusedWebView(), debounceMs = INLINE_DICT_DEBOUNCE_MS)
+                }
+            }
+        }
     }
 
     fun onActionModeFinished(mode: ActionMode?) {
         mode?.hide(1000000)
+        isDefaultSelectionModeActive = false
+        hideInlineDictionary()
         actionModeMenuViewModel.updateActionMode(null)
     }
 
     fun isActionModeActive(): Boolean = actionModeMenuViewModel.isInActionMode()
 
     fun dismissActionMode() {
+        isDefaultSelectionModeActive = false
+        hideInlineDictionary()
         browserState.ebWebView.removeTextSelection()
         actionModeMenuViewModel.updateActionMode(null)
     }
 
     fun onPause() {
+        isDefaultSelectionModeActive = false
+        hideInlineDictionary()
         actionModeMenuViewModel.finish()
+    }
+
+    fun onDestroy() {
+        inlineDictionaryJob?.cancel()
+        inlineDictionaryJob = null
+        inlineDictionaryOverlayOrNull()?.destroy()
+    }
+
+    fun hideInlineDictionary() {
+        inlineDictionaryJob?.cancel()
+        inlineDictionaryJob = null
+        lastDisplayedKeyword = null
+        inlineDictionaryOverlayOrNull()?.hide()
+    }
+
+    fun hideInlineDictionaryIfVisible(): Boolean {
+        val overlay = inlineDictionaryOverlayOrNull() ?: return false
+        if (overlay.visibility != VISIBLE) return false
+        hideInlineDictionary()
+        return true
+    }
+
+    private fun inlineDictionaryOverlayOrNull(): InlineDictionaryOverlay? =
+        runCatching { browserState.binding.activityMainContent.inlineDictionaryOverlay }.getOrNull()
+
+    private fun ensureInlineDictionaryOverlay(): InlineDictionaryOverlay? {
+        val overlay = inlineDictionaryOverlayOrNull() ?: return null
+        if (!inlineDictionaryOverlayWired) {
+            inlineDictionaryOverlayWired = true
+            overlay.onDismissRequested = {
+                inlineDictionaryJob?.cancel()
+                inlineDictionaryJob = null
+                overlay.hide()
+            }
+            overlay.onOpenExternalRequested = { keyword ->
+                hideInlineDictionary()
+                inlineDictionaryProvider.createExternalDictIntent(activity, keyword)?.let { intent ->
+                    runCatching { activity.startActivity(intent) }
+                }
+            }
+            overlay.onLookupWordRequested = { word ->
+                val normalized = normalizeInlineDictionaryKeyword(word)
+                if (normalized != null) {
+                    launchInlineDictionaryQuery(normalized, lastInlineDictPlacement)
+                }
+            }
+        }
+        return overlay
+    }
+
+    private fun scheduleInlineDictionaryLookup(webView: EBWebView, debounceMs: Long) {
+        if (!config.ui.showDefaultActionMenu ||
+            remoteConnViewModel.isSendingTextSearch ||
+            !webView.isReaderModeOn ||
+            !inlineDictionaryProvider.isAvailable(activity)
+        ) {
+            hideInlineDictionary()
+            return
+        }
+
+        inlineDictionaryJob?.cancel()
+        inlineDictionaryJob = activity.lifecycleScope.launch(Dispatchers.Main) {
+            if (debounceMs > 0L) delay(debounceMs)
+            if (!isDefaultSelectionModeActive || !webView.isReaderModeOn || webView !== getFocusedWebView()) {
+                hideInlineDictionary()
+                return@launch
+            }
+            val selection = webView.getSelectionForDictionary()
+            val keyword = selection?.let { normalizeInlineDictionaryKeyword(it.text) }
+            if (selection == null || keyword == null) {
+                hideInlineDictionary()
+                return@launch
+            }
+
+            // Place the dictionary in the opposite half of the screen from the selected text.
+            val placement = if (selection.centerRatio >= 0.5f) {
+                InlineDictionaryOverlay.Placement.TOP
+            } else {
+                InlineDictionaryOverlay.Placement.BOTTOM
+            }
+            lastInlineDictPlacement = placement
+
+            val overlay = ensureInlineDictionaryOverlay() ?: return@launch
+            if (keyword == lastDisplayedKeyword && overlay.visibility == VISIBLE) {
+                overlay.updatePlacement(placement)
+                return@launch
+            }
+
+            executeInlineDictionaryQuery(overlay, keyword, placement)
+        }
+    }
+
+    private fun launchInlineDictionaryQuery(
+        keyword: String,
+        placement: InlineDictionaryOverlay.Placement,
+    ) {
+        val overlay = ensureInlineDictionaryOverlay() ?: return
+        inlineDictionaryJob?.cancel()
+        inlineDictionaryJob = activity.lifecycleScope.launch(Dispatchers.Main) {
+            executeInlineDictionaryQuery(overlay, keyword, placement)
+        }
+    }
+
+    private suspend fun executeInlineDictionaryQuery(
+        overlay: InlineDictionaryOverlay,
+        keyword: String,
+        placement: InlineDictionaryOverlay.Placement,
+    ) {
+        for (attempt in 0..INLINE_DICT_LOADING_RETRY_DELAYS_MS.size) {
+            val result = withContext(Dispatchers.IO) {
+                inlineDictionaryProvider.query(activity, keyword)
+            }
+            when (result) {
+                is InlineDictionaryResult.Success -> {
+                    lastDisplayedKeyword = keyword
+                    overlay.showEntries(keyword, result.entries, placement)
+                    return
+                }
+                InlineDictionaryResult.Loading -> {
+                    overlay.showLoading(keyword, placement)
+                    val delayMs = INLINE_DICT_LOADING_RETRY_DELAYS_MS.getOrNull(attempt) ?: break
+                    delay(delayMs)
+                }
+                InlineDictionaryResult.NotFound -> {
+                    lastDisplayedKeyword = keyword
+                    overlay.showNotFound(keyword, placement)
+                    return
+                }
+                InlineDictionaryResult.Error -> {
+                    hideInlineDictionary()
+                    return
+                }
+            }
+        }
+        lastDisplayedKeyword = keyword
+        overlay.showNotFound(keyword, placement)
     }
 
     val actionModeViewRef: View?
@@ -408,6 +581,8 @@ class ActionModeDelegate(
     companion object {
         /** Space between the selection and the menu, above or below it. */
         private const val SELECTION_GAP_DP = 16
+        private const val INLINE_DICT_DEBOUNCE_MS = 250L
+        private val INLINE_DICT_LOADING_RETRY_DELAYS_MS = longArrayOf(500L, 800L, 1200L, 1500L, 2000L)
         private val WEB_SEARCH_RESOURCE_NAMES = setOf("select_action_menu_web_search", "websearch")
     }
 }

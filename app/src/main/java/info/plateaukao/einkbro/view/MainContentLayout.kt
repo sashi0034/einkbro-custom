@@ -41,6 +41,7 @@ class MainContentLayout(
     val remoteTextSearch: ImageButton,
     val externalSearchClose: ImageButton,
     val externalSearchActionContainer: LinearLayout,
+    val inlineDictionaryOverlay: InlineDictionaryOverlay,
 ) {
     companion object {
         private fun dpToPx(context: Context, dp: Int): Int {
@@ -364,6 +365,15 @@ class MainContentLayout(
             externalSearchActionContainer.addView(externalSearchClose)
             root.addView(externalSearchActionContainer)
 
+            // Non-focusable inline dictionary card (Reader mode on BOOX). Added
+            // last so it sits above touch areas and page content, strictly
+            // inside MainContentLayout so it never overlaps either toolbar.
+            val inlineDictionaryOverlay = InlineDictionaryOverlay(context).apply {
+                id = R.id.inline_dictionary_overlay
+                layoutParams = ConstraintLayout.LayoutParams(0, dpToPx(context, 250))
+            }
+            root.addView(inlineDictionaryOverlay)
+
             // Apply all constraints
             val constraintSet = ConstraintSet()
             constraintSet.clone(root)
@@ -466,6 +476,11 @@ class MainContentLayout(
             constraintSet.connect(externalSearchActionContainer.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
             constraintSet.connect(externalSearchActionContainer.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
 
+            // inline_dictionary_overlay: default bottom anchor; repositioned per selection
+            constraintSet.connect(inlineDictionaryOverlay.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            constraintSet.connect(inlineDictionaryOverlay.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            constraintSet.connect(inlineDictionaryOverlay.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+
             constraintSet.applyTo(root)
 
             return MainContentLayout(
@@ -494,6 +509,7 @@ class MainContentLayout(
                 remoteTextSearch = remoteTextSearch,
                 externalSearchClose = externalSearchClose,
                 externalSearchActionContainer = externalSearchActionContainer,
+                inlineDictionaryOverlay = inlineDictionaryOverlay,
             )
         }
     }
