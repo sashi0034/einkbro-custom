@@ -30,7 +30,6 @@ abstract class ProtectedActivity : FragmentActivity() {
 
     final override fun onCreate(savedInstanceState: Bundle?) {
         AppLock.attach(this)
-        updateWindowSecurity()
         contentCreated = !AppLock.locked
         super.onCreate(if (contentCreated && this !is BrowserActivity) savedInstanceState else null)
         if (!contentCreated || this is PinSettingsActivity) {
@@ -96,11 +95,6 @@ abstract class ProtectedActivity : FragmentActivity() {
     @Deprecated("Activity result dispatch")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!AppLock.checkLock() && contentAllowed) super.onActivityResult(requestCode, resultCode, data)
-    }
-
-    internal fun updateWindowSecurity() {
-        if (AppLock.enabled || this is PinSettingsActivity) window.addFlags(LayoutParams.FLAG_SECURE)
-        else window.clearFlags(LayoutParams.FLAG_SECURE)
     }
 
     internal fun onSessionLocked() {

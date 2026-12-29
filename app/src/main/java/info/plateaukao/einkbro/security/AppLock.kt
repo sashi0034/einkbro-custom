@@ -152,7 +152,6 @@ internal object AppLock {
                         withContext(Dispatchers.IO) { store.write(next) }
                     }
                     record = next
-                    activities.forEach { it.updateWindowSecurity() }
                     if (isActivityActive(activity, request)) {
                         generation++
                         session.unlock()
@@ -217,7 +216,6 @@ internal object AppLock {
                     }
                     withContext(Dispatchers.IO) { store.write(next) }
                     record = next
-                    activities.forEach { it.updateWindowSecurity() }
                     if (isActivityActive(activity, request)) {
                         generation++
                         session.unlock()
@@ -288,7 +286,6 @@ internal object AppLock {
                     withContext(Dispatchers.IO) { store.write(null) }
                     record = null
                     clearSettingsAuth()
-                    activities.forEach { it.updateWindowSecurity() }
                     PinResult.SUCCESS
                 } catch (_: Exception) {
                     PinResult.ERROR
