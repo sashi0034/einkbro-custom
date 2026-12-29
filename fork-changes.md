@@ -1,436 +1,242 @@
-# Fork changes
+# フォーク版の変更点
 
-Changes in `sashi0034/einkbro-custom` that are not in upstream
-[`plateaukao/einkbro`](https://github.com/plateaukao/einkbro). Everything here is
-aimed at day-to-day reading on an e-ink device.
+上流の [`plateaukao/einkbro`](https://github.com/plateaukao/einkbro) にはない、`sashi0034/einkbro-custom` 独自の変更点をまとめています。いずれも E-Ink 端末での日常的な閲覧体験を改善することを目的としています。
 
-Divergence point: upstream 16.5.0 (`5f295eb3`), synced through upstream `main` (`b16f02c3`, post-16.7.1).
+分岐点: 上流 16.5.0（`5f295eb3`）、上流 `main`（`b16f02c3`、16.7.1 以降）まで取り込み済み。
 
 ---
 
-## 1. Toolbar icon spacing
+## 1. ツールバーのアイコン間隔
 
-The 46 dp icon slots used to abut edge to edge, which is easy to mis-tap on a
-low-refresh e-ink panel. A single setting now inserts a gap between them.
+従来の 46 dp アイコン枠は隙間なく並んでいたため、リフレッシュの遅い E-Ink パネルでは誤タップしやすい問題がありました。アイコン間に余白を入れられる設定を追加しています。
 
-- **Setting**: Settings → Toolbar → *Icon spacing* (dp, 0–100, default 0)
-- **Preference key**: `sp_toolbar_icon_spacing`
-- Applied with `Arrangement.spacedBy` in `view/compose/Toolbar.kt`, to the live
-  bar and to the reorderable preview in the config screen, so the preview stays
-  WYSIWYG.
-- The Spacer/Title width maths subtracts the inserted gaps (`totalGapWidth`),
-  otherwise a wide spacing pushes icons off the bar.
+- **設定**: 設定 → ツールバー / 情報バー → *アイコン間隔*（dp、0〜100、デフォルト 0）
+- **Preference キー**: `sp_toolbar_icon_spacing`
+- `view/compose/Toolbar.kt` で `Arrangement.spacedBy` を適用しており、実際のツールバーと並べ替え設定画面のプレビューの両方に反映されるため、見た目が一致（WYSIWYG）します。
+- Spacer / Title の幅計算から挿入分の隙間（`totalGapWidth`）を差し引き、間隔を広げてもアイコンがバーからはみ出さないようにしています。
 
-Files: `preference/UiConfig.kt`, `view/compose/Toolbar.kt`,
+関連ファイル: `preference/UiConfig.kt`, `view/compose/Toolbar.kt`,
 `activity/ToolbarConfigActivity.kt`, `setting/screens/ToolbarSettings.kt`,
-`view/viewControllers/ComposeToolbarViewController.kt`.
+`view/viewControllers/ComposeToolbarViewController.kt`
 
-## 2. Second toolbar (top + bottom)
+## 2. 2段目のツールバー（上＋下）
 
-Upstream supports one toolbar on one of four edges. This fork can show a second
-one on the edge the first leaves free, with its own independently configured
-icon list.
+上流版では 4 辺のいずれか 1 箇所にしかツールバーを置けませんが、このフォークでは主ツールバーの反対側の辺にも、独立したアイコン構成の 2 本目のツールバーを表示できます。
 
-- **Settings**: Settings → Toolbar → *Show second toolbar* and *Second toolbar
-  icons*
-- **Preference keys**: `sp_second_toolbar_enabled`, `sp_second_toolbar_icons`,
+- **設定**: 設定 → ツールバー / 情報バー → *2段目のツールバーを表示* / *2段目のツールバーアイコン*
+- **Preference キー**: `sp_second_toolbar_enabled`, `sp_second_toolbar_icons`,
   `sp_second_toolbar_icons_for_large`
-- Default icon set: `ToolbarAction.defaultSecondActions`
-  (Back, Forward, PageUp, PageDown, Bookmark, Search).
-- The second bar is icon-only: the tab strip, the url input bar and the search
-  panel all stay with the primary bar.
-- `MainActivityLayout.setAppBarsVisibility()` is now the single writer for
-  toolbar visibility, so fullscreen (including standalone WebApp windows), the
-  url input and the search panel hide and restore both bars together.
-- Both `contentSeparator` and `contentSeparator2` keep the thin 1px `DKGRAY`
-  hairline from pre-16.6.0 rather than upstream's thicker 5dp themed edge band.
-- `ChromeSetupDelegate.updateTopInsetForPage()` also treats a visible top-edge
-  second bar (`appBar2` when the primary bar is at the bottom) as top chrome on
-  Android 15+ start pages.
-- `ChromeSetupDelegate.applyStatusbarConstraints()` was reworked to resolve
-  "what owns the top edge / the bottom edge" before chaining the status bar and
-  the content between them, instead of branching on the toolbar position. The
-  six pre-existing arrangements are reproduced exactly; the two new ones fall
-  out of the same rule.
+- デフォルトのアイコン構成: `ToolbarAction.defaultSecondActions`（戻る・進む・前ページ・次ページ・ブックマーク・検索）。
+- 2段目のバーはアイコン専用です。タブ一覧・URL 入力バー・ページ内検索パネルは主ツールバー側に残ります。
+- ツールバー表示状態の更新を `MainActivityLayout.setAppBarsVisibility()` に集約し、フルスクリーン（独立した WebApp ウィンドウを含む）・URL 入力・検索パネルの表示切替時に 2 本まとめて非表示／復元されるようにしています。
+- `contentSeparator` と `contentSeparator2` はいずれも上流 16.6.0 以降の 5dp テーマ色帯ではなく、16.6.0 以前の細い 1px `DKGRAY` 境界線を維持しています。
+- Android 15+ のスタートページでも、上端に 2段目バー（主ツールバーが下端のときの `appBar2`）が表示されている場合は、`ChromeSetupDelegate.updateTopInsetForPage()` が上部クロームとして扱うようにしています。
+- `ChromeSetupDelegate.applyStatusbarConstraints()` を、ツールバー位置ごとの分岐ではなく「上端・下端を何が占有するか」を先に解決してステータスバーとコンテンツを連結する方式に整理しました。既存の 6 パターンをそのまま再現しつつ、2段目バーありの 2 パターンも同じルールで自然に処理されます。
 
-**Limitation**: horizontal positions only. With a Left/Right (vertical) toolbar
-the second bar stays hidden — a second 50 dp column would eat the page. The
-EPUB reader also keeps a single bar, since it already swaps the whole toolbar
-for its own action set.
+**制限事項**: 水平配置（上／下）のみ対応です。左／右（縦配置）では 50 dp の列が 2 本になって画面を圧迫するため、2段目バーは非表示になります。EPUB リーダーも独自の専用アクションセットに差し替える仕様のため 1 本のままです。
 
-Files: `view/MainActivityLayout.kt`, `unit/ViewUnit.kt`,
+関連ファイル: `view/MainActivityLayout.kt`, `unit/ViewUnit.kt`,
 `view/viewControllers/ComposeToolbarViewController.kt`,
 `activity/ToolbarConfigActivity.kt`, `setting/screens/ToolbarSettings.kt`,
 `activity/delegates/{ChromeSetup,Fullscreen,InputBar,SearchPanel}Delegate.kt`,
 `preference/UiConfig.kt`, `view/toolbaricons/ToolbarAction.kt`,
-`res/values/ids.xml`.
+`res/values/ids.xml`
 
-## 3. Content margin, and a side-only reader margin
+## 3. コンテンツ上下余白と、リーダーモード左右個別余白
 
-Reader mode had one CSS padding value for all four sides. A CSS page padding
-scrolls away with the text, so it cannot keep a gap between the page and the
-toolbar — the text reaches the bar as soon as you turn a page. The two axes are
-now handled by different mechanisms, because they have different requirements.
+従来のリーダーモードでは 4 辺すべてに 1 つの CSS padding 値を使っていました。CSS の上下 padding は本文と一緒にスクロールして消えてしまうため、ページを送ると本文がすぐツールバーに接触してしまいます。用途が異なるため、縦方向と横方向を別々の仕組みで扱うように変更しました。
 
-**Vertical — a view inset, applied to every page**
+**縦方向（上下）— 全ページに効く View インセット**
 
-The content area is inset from the top and the bottom, leaving a blank gutter
-that stays put while the page scrolls. Top and bottom are independent, since
-usually only one of the two edges carries a toolbar.
+コンテンツ領域そのものを上下からインセットし、スクロールしても固定で残る余白を設けます。通常は上下どちらか片方にしかツールバーがないため、上と下は独立して設定できます。
 
-- **Setting**: Settings → Toolbar → *Content margin (top)* / *(bottom)*
-  (dp, 0–200, default 0)
-- **Preference keys**: `sp_content_margin_top`, `sp_content_margin_bottom`
-- Implemented as margins on `MainContentLayout.swipeRefreshLayout` (switched to
-  `MATCH_CONSTRAINT`, since `MATCH_PARENT` ignores them), applied by
-  `ViewUnit.updateContentMargins()`. `MainContentLayout.root` now paints the
-  theme background so the gutter reads as part of the page.
-- The page-turn marker (§4) gets the same insets, so it keeps sharing a
-  coordinate space with the web view it draws over.
-- Not reader-mode specific: it is a property of the browser chrome, and applies
-  to every page.
+- **設定**: 設定 → ツールバー / 情報バー → *コンテンツ余白 (上)* / *コンテンツ余白 (下)*（dp、0〜200、デフォルト 0）
+- **Preference キー**: `sp_content_margin_top`, `sp_content_margin_bottom`
+- `MainContentLayout.swipeRefreshLayout`（マージンが効くよう `MATCH_CONSTRAINT` に変更）のマージンとして実装し、`ViewUnit.updateContentMargins()` から適用します。余白がページの一部に見えるよう、`MainContentLayout.root` にテーマの背景色を塗っています。
+- ページ送り位置の目印（§4）にも同じインセットを適用し、重ねて描画する WebView と座標系を一致させています。
+- リーダーモード専用ではなくブラウザ枠側の設定として、すべてのページに適用されます。
 
-**Horizontal — still a reader-mode CSS padding**
+**横方向（左右）— リーダーモードの CSS padding を左右独立化**
 
-Side margins do not scroll away under vertical scrolling, so they stay as
-`body.mozac-readerview-body { padding: 0 Npx }`.
+左右の余白は縦スクロールしても画面内に残るため、`body.mozac-readerview-body { padding: 0 Npx }` のまま維持しています。
 
-Left and right are independent: a device held in one hand wants more room
-under the thumb than on the other edge.
+片手持ち時に親指側の余白だけ広く取れるよう、左と右を独立して設定できるようにしました。
 
-- **Setting**: long-press the reader-mode icon (or Settings → UI → Reader mode
-  settings) → *Page margin (left)* / *(right)*
-- **Preference keys**: `sp_reader_padding_left`, `sp_reader_padding_right`
-- **Migration**: each side falls back to the single-value
-  `sp_reader_padding_horizontal`, which in turn still falls back to the even
-  older all-sides `sp_padding_for_reader_mode`, so an upgrade lands on the
-  layout it left.
-- The two-column landscape `column-gap` is `left + right`. Column 2 starts at
-  `left + 2*(colWidth + gap)`; setting that to one viewport gives that value,
-  which keeps a page turn exactly one `webView.width` wide. It is also what the
-  gutter should look like — the facing margins of two pages.
+- **設定**: リーダーモードアイコン長押し（または 設定 → 画面調整 → リーダーモード設定）→ *ページ余白 (左)* / *ページ余白 (右)*
+- **Preference キー**: `sp_reader_padding_left`, `sp_reader_padding_right`
+- **マイグレーション**: 左右それぞれ旧単一設定 `sp_reader_padding_horizontal`、さらに旧 4 辺共通設定 `sp_padding_for_reader_mode` へフォールバックするため、アップデート後も元のレイアウトを維持します。
+- 横向き 2 段組み時の `column-gap` は `left + right` としています。2 列目の開始位置が `left + 2*(colWidth + gap)` になるため、これを 1 ビューポート幅に合わせることで 1 回のページ送りがちょうど `webView.width` と一致し、見開き 2 ページの中央余白としても自然な見た目になります。
 
-Files: `preference/UiConfig.kt`, `preference/DisplayConfig.kt`,
+関連ファイル: `preference/UiConfig.kt`, `preference/DisplayConfig.kt`,
 `unit/ViewUnit.kt`, `view/MainContentLayout.kt`, `view/WebViewReaderHelper.kt`,
 `view/dialog/compose/ReaderSettingsDialogFragment.kt`,
-`setting/screens/ToolbarSettings.kt`, `activity/BrowserActivity.kt`.
+`setting/screens/ToolbarSettings.kt`, `activity/BrowserActivity.kt`
 
-## 4. Page-turn seam marker
+## 4. ページ送り位置の目印（シームマーカー）
 
-A page turn overlaps the outgoing and incoming screens by the reserved offset,
-so after a turn part of the old screen is still on display and it is easy to
-re-read or skip a line. A dotted rule now marks where the previous screen ended.
+ページ送り時は前の画面と次の画面がオーバーラップするため、ページ送りの直後に元の画面の一部が残って読み直しや読み飛ばしが起きやすくなります。前の画面の末尾だった位置を点線で示す機能を追加しました。
 
-- **Setting**: Settings → Gestures → *Page turn marker* (default on)
-- **Preference key**: `sp_page_turn_marker`
-- **Covers**: volume keys, touch areas / edge taps, and the toolbar
-  PageUp/PageDown icons — every path goes through
-  `WebViewNavigationHelper.pageUp/DownWithNoAnimation()`, so that is the only
-  hook. Plain finger scrolling is deliberately not marked.
-- The line stays until the next page turn replaces it (no fade-out timer, which
-  on e-ink would cost a full-screen refresh for nothing) and is cleared on
-  manual scrolling, pinch zoom, or navigation. Drag detection also covers inner
-  CSS scroll containers, whose movement does not change the WebView's own
-  scroll coordinates.
-- Placement rule: a content point at view coordinate `v` before the turn is at
-  `v - d` after it, where `d` is the signed scroll delta. So a forward turn
-  leaves the old far edge at `size - d`, and a backward turn leaves the old near
-  edge at `-d`. That one rule covers normal scrolling, vertical-rl (where
-  forward means `d < 0`) and the two-column reader; the rule runs down the
-  screen instead of across it whenever the page scrolls sideways.
-- `assets/fix_scrolling.js`: `__einkbroPageScroll` now returns
-  `"true:<fraction>"` instead of `"true"`, reporting how far an inner CSS scroll
-  container actually moved as a fraction of its own height. Without this the
-  marker never appears on pages that scroll an inner container (many SPAs),
-  because the WebView's own `scrollY` does not change. A ratio is used rather
-  than pixels so it survives the CSS-px to device-px conversion.
+- **設定**: 設定 → ジェスチャー → *ページ送り位置の目印*（デフォルト ON）
+- **Preference キー**: `sp_page_turn_marker`
+- **対象操作**: 音量キー・タッチ領域／端タップ・ツールバーのページ上／下アイコン。いずれも `WebViewNavigationHelper.pageUp/DownWithNoAnimation()` を通るため、フック箇所はその 1 点のみです。通常の指スクロールでは意図的に表示しません。
+- 点線は次にページ送りするまで表示し続けます（E-Ink でフェードアウトタイマーを動かすと無駄な全画面リフレッシュが発生するため）。手動スクロール・ピンチズーム・ページ遷移時に消去します。ドラッグ検知は内部 CSS スクロールコンテナ（WebView 自体のスクロール座標が変わらないケース）にも対応しています。
+- 配置計算: ページ送り前のビュー座標 `v` にある要素は、符号付きスクロール量 `d` の移動後に `v - d` に移ります。前進時は元の遠端が `size - d`、後退時は元の近端が `-d` になります。この 1 つの式で通常縦スクロール・縦書き（`vertical-rl`、前進が `d < 0`）・2 段組みリーダーすべてに対応し、横スクロール時は縦線として描画されます。
+- `assets/fix_scrolling.js`: `__einkbroPageScroll` が `"true"` ではなく `"true:<fraction>"` を返すように変更し、内部 CSS スクロールコンテナが自身の高さに対して何割移動したかを通知します。これにより、WebView 本体の `scrollY` が動かない SPA ページでも目印を表示できます。CSS ピクセルと端末ピクセルの変換差を吸収するため、ピクセル値ではなく割合で渡しています。
 
-**Limitation**: `EpubReaderView` overrides both page methods without calling
-through, so there is no marker in the EPUB reader.
+**制限事項**: `EpubReaderView` はページ送りメソッドを親実装を呼ばずにオーバーライドしているため、EPUB リーダーでは表示されません。
 
-Files: `view/PageTurnMarkerView.kt` (new), `view/WebViewNavigationHelper.kt`,
+関連ファイル: `view/PageTurnMarkerView.kt`（新規）, `view/WebViewNavigationHelper.kt`,
 `view/EBWebView.kt`, `view/MainContentLayout.kt`, `assets/fix_scrolling.js`,
 `preference/TouchConfig.kt`, `setting/screens/GestureSettings.kt`,
-`activity/BrowserActivity.kt`, `res/values/ids.xml`.
+`activity/BrowserActivity.kt`, `res/values/ids.xml`
 
-## 5. Reader-mode toolbar icon reflects the mode
+## 5. リーダーモードのツールバーアイコンに ON/OFF 状態を反映
 
-The `ReaderMode` toolbar icon was stateless, so nothing on the bar showed
-whether reader mode was on. It now uses the existing `IconActiveInfo`
-active/inactive mechanism: an outlined card for off, and the same silhouette
-inverted for on — the only contrast that survives on a greyscale panel.
+従来の `ReaderMode` ツールバーアイコンは状態を持たず、ツールバー上からはリーダーモードの ON/OFF が分かりませんでした。既存の `IconActiveInfo` によるアクティブ／非アクティブ切替を利用し、OFF は枠線アイコン、ON は同じシルエットの白黒反転アイコン（グレースケール E-Ink パネルでも確実に判別できるコントラスト）にしています。
 
-The truth source (`EBWebView.isReaderModeOn`) is a per-WebView field rather than
-a preference, so it is pulled through an `isWebReaderMode` lambda and refreshed
-explicitly from `BrowserActivity.toggleReaderMode()`. Page navigation resets the
-flag and also flips the loading state, which already triggers a rebuild.
+状態ソース（`EBWebView.isReaderModeOn`）は Preference ではなく WebView ごとのフィールドのため、`isWebReaderMode` ラムダ経由で参照し、`BrowserActivity.toggleReaderMode()` から明示的に再描画しています。ページ遷移時はフラグがリセットされると同時に読み込み状態の変化でツールバーが再構築されます。
 
-Files: `res/drawable/ic_reader_mode.xml` (new),
-`res/drawable/ic_reader_mode_active.xml` (new),
+関連ファイル: `res/drawable/ic_reader_mode.xml`（新規）,
+`res/drawable/ic_reader_mode_active.xml`（新規）,
 `view/toolbaricons/ToolbarAction.kt`,
 `view/viewControllers/ComposeToolbarViewController.kt`,
-`activity/BrowserActivity.kt`.
+`activity/BrowserActivity.kt`
 
-## 6. Reader-mode footer link returns to the matching source position
+## 6. リーダーモード末尾のリンクから元ページの対応位置へ戻る
 
-Reader mode now repeats the original-page `link` after the extracted article.
-Inside the app, that footer link exits reader mode and scrolls the restored page
-to the original DOM element that produced the end of the extracted content,
-instead of reopening the source at the top.
+リーダーモードで抽出した記事の末尾にも元ページへの `link` を再掲するようにしました。アプリ内でその末尾リンクをタップすると、元ページの先頭から開き直すのではなく、リーダーモードを終了して抽出記事の末尾に対応する元 DOM 要素の位置へスクロールします。
 
-- Before Readability parses, temporary indexes are added only to cloned
-  elements and map them to the untouched live source DOM. Only the selected
-  article-end element is retained in the cached original body; temporary
-  indexes never appear in reader content.
-- JSON-LD-scoped extraction keeps the same mapping because the scope is cloned
-  after the temporary indexes are attached.
-- If no matching source element survives extraction, the restored page falls
-  back to its document end. Outside the Android bridge (for example exported
-  reader HTML), the footer remains a normal original-URL link.
-- The existing top link and normal reader-mode exit behavior are unchanged.
+- Readability の解析前に、クローン側の要素だけに一時インデックスを付与して元のライブ DOM と対応付けます。キャッシュされる元の body には最終的に選ばれた記事末尾要素の対応情報だけを保持し、一時インデックス自体はリーダー表示 HTML に一切出力されません。
+- JSON-LD スコープ抽出でも一時インデックス付与後にクローンするため、同じ対応付けが維持されます。
+- 対応する元要素が抽出後に残っていない場合はドキュメント末尾へフォールバックします。Android ブリッジ外（エクスポートしたリーダー HTML など）では通常の元 URL リンクとして機能します。
+- 記事先頭の既存リンクや通常のリーダーモード解除の挙動は従来どおりです。
 
-Files: `assets/MozReadability.js`,
-`assets/disable_reader_mode_at_source_end.js` (new),
+関連ファイル: `assets/MozReadability.js`,
+`assets/disable_reader_mode_at_source_end.js`（新規）,
 `view/WebViewJsBridge.kt`, `view/WebViewReaderHelper.kt`,
-`browser/JsWebInterface.kt`, `activity/BrowserActivity.kt`.
+`browser/JsWebInterface.kt`, `activity/BrowserActivity.kt`
 
-## 7. Distinct ReleaseAlt launcher name
+## 7. ReleaseAlt ビルドのランチャー名を区別
 
-The normal release keeps the launcher name **EinkBro Custom**, while the
-side-by-side `.a` build is shown as **EinkBro Custom Alt**. This makes the two
-otherwise identical custom icons distinguishable on the launcher and app-info
-screens without changing either package ID or its saved data.
+通常の release ビルドのランチャー名は **EinkBro Custom** のまま、並行インストール用の `.a` ビルドを **EinkBro Custom Alt** と表示するようにしました。パッケージ ID や保存データに影響を与えずに、ランチャーやアプリ情報画面で見分けられるようにしています。
 
-File: `src/releaseAlt/res/values/strings.xml` (new).
+関連ファイル: `src/releaseAlt/res/values/strings.xml`（新規）
 
-## 8. "Open favorite in new tab" toolbar icon
+## 8. 「新規タブでお気に入り開く」ツールバーアイコン
 
-Upstream only offers *Open homepage* (`menu_openFav`, "お気に入り開く") from the
-menu dialog, and it replaces the current tab. The same destination is now also
-available as a toolbar icon that opens the favorite URL in a **new** tab, so it
-can be reached in one tap without losing the page being read.
+上流版ではメニューダイアログの *お気に入り開く*（`menu_openFav`）しかなく、現在のタブを上書きして開きます。閲覧中のページを失わずに 1 タップでお気に入り URL を**新規タブ**で開けるツールバーアイコンを追加しました。
 
-- **Toolbar action**: `ToolbarAction.OpenFavInNewTab` (home icon), added in
-  Settings → Toolbar → toolbar icon configuration
-- **Label**: `menu_openFav_newTab` — "Open homepage in new tab" /
-  "新規タブでお気に入り開く"
-- Dispatches `BrowserAction.AddNewTab(config.favoriteUrl)`, unlike the menu item
-  which dispatches `UpdateAlbum` on the current tab.
-- The enum entry is appended last: toolbar configs persist ordinals, so existing
-  toolbar layouts are untouched.
+- **ツールバーアクション**: `ToolbarAction.OpenFavInNewTab`（ホームアイコン）。設定 → ツールバー / 情報バー → ツールバーアイコン設定から追加可能。
+- **ラベル**: `menu_openFav_newTab` — "Open homepage in new tab" / "新規タブでお気に入り開く"
+- 現在のタブを更新する `UpdateAlbum` ではなく、`BrowserAction.AddNewTab(config.favoriteUrl)` を送出します。
+- ツールバー設定は enum の ordinal を保存しているため、既存ユーザーのツールバー配置を壊さないよう enum の末尾に追加しています。
 
-Files: `view/toolbaricons/ToolbarAction.kt`,
-`view/handlers/ToolbarActionHandler.kt`, `res/values*/strings.xml`.
+関連ファイル: `view/toolbaricons/ToolbarAction.kt`,
+`view/handlers/ToolbarActionHandler.kt`, `res/values*/strings.xml`
 
-## 9. Not listed as an external dictionary on BOOX
+## 9. BOOX の外部辞書アプリ一覧に表示しない
 
-Onyx BOOX builds the "external app" list behind its dictionary/translation
-popup in `com.onyx.android.sdk.data.utils.EditorUtils.loadSupportedActivities()`
-(seen in `com.onyx.kreader`). It runs `queryIntentActivities` twice — once for
-`android.intent.action.PROCESS_TEXT` + `text/plain`, once for
-`colordict.intent.action.SEARCH` — merges both results and excludes only
-`com.onyx.dict` and its own package. There is no BOOX-side way to remove an
-entry, so declaring either filter put EinkBro in that picker permanently.
+Onyx BOOX の辞書・翻訳ポップアップにある「外部アプリ」一覧は、`com.onyx.android.sdk.data.utils.EditorUtils.loadSupportedActivities()`（`com.onyx.kreader` 内で確認）によって生成されます。同処理は `android.intent.action.PROCESS_TEXT` + `text/plain` と `colordict.intent.action.SEARCH` の 2 回 `queryIntentActivities` を実行して結果を統合し、`com.onyx.dict` と自パッケージのみを除外します。BOOX 側で個別除外する設定がないため、いずれかのフィルタを宣言していると EinkBro が常に候補に出てしまいます。
 
-`DictActivity` therefore declares no intent-filter at all and is
-`exported="false"`. Dropped:
+そのため、`DictActivity` から intent-filter をすべて削除し `exported="false"` としました。削除したフィルタ:
 
-- `colordict.intent.action.SEARCH` / `PICK_RESULT` (the ColorDict protocol)
-- `android.intent.action.PROCESS_TEXT` — which also removes EinkBro from the
-  system text-selection menu in other apps. Same registration, so the two
-  cannot be separated.
+- `colordict.intent.action.SEARCH` / `PICK_RESULT`（ColorDict プロトコル）
+- `android.intent.action.PROCESS_TEXT`（同一の登録のため、他アプリのテキスト選択メニューからも EinkBro は除外されます）
 
-`BrowserActivity`'s `SEND` + `text/plain` filter is untouched and is not part of
-that query, so sharing text to EinkBro still works. `DictActivity.kt` itself is
-unchanged; its `colordict.*` and `PROCESS_TEXT` branches are simply unreachable
-now, which keeps this to one manifest hunk to revert.
+`BrowserActivity` の `SEND` + `text/plain` フィルタは対象外でありそのまま残しているため、他アプリからのテキスト共有は引き続き動作します。`DictActivity.kt` 本体は変更しておらず、`colordict.*` / `PROCESS_TEXT` 分岐が到達不能になるだけのため、戻したい場合もマニフェスト 1 箇所の変更で元に戻せます。
 
-File: `AndroidManifest.xml`.
+関連ファイル: `AndroidManifest.xml`
 
-## 10. Keep the default text-selection web search inside EinkBro
+## 10. デフォルトのテキスト選択メニューの「ウェブ検索」を EinkBro 内で開く
 
-Android WebView/Chromium implements the standard selection menu's **Web
-search** item by sending an implicit `android.intent.action.WEB_SEARCH` intent.
-It does not target the host browser, so Android can resolve that intent to a
-different installed browser or search app.
+Android WebView / Chromium の標準テキスト選択メニューにある **ウェブ検索** は、暗黙的インテント `android.intent.action.WEB_SEARCH` を送出します。ホストブラウザを指定しないため、別ブラウザや検索アプリが起動してしまうことがあります。
 
-When **Show Default Selected Text Menu** is enabled, EinkBro now identifies the
-WebView-owned web-search item and consumes its click before Chromium launches
-that implicit intent. The selected text is sent through EinkBro's normal search
-path instead, respecting the existing **external search in same tab** setting.
-Copy, share, text-processing actions, and editable-field selection menus are
-unchanged. Both Chromium's `select_action_menu_web_search` resource ID and the
-older framework WebView `websearch` ID are recognized.
+**デフォルトのテキスト選択メニューを表示**が有効なとき、WebView 側のウェブ検索項目を識別して Chromium が暗黙的インテントを発行する前にクリックを横取りし、EinkBro 通常の検索経路（既存の **外部検索に同じタブを使用** 設定を尊重）で開くようにしました。コピー・共有・テキスト処理アクション・入力欄内の選択メニューは従来どおりです。Chromium の `select_action_menu_web_search` と旧フレームワーク WebView の `websearch` の両 ID を認識します。
 
-Files: `activity/delegates/ActionModeDelegate.kt`, `activity/BrowserActivity.kt`.
+関連ファイル: `activity/delegates/ActionModeDelegate.kt`, `activity/BrowserActivity.kt`
 
-## 11. Scrollbar stays up after a page turn
+## 11. ページ送り後にスクロールバーを表示したまま維持
 
-The WebView scrollbar used to fade out ~250ms after every page turn. On e-ink
-that fade is pure cost: the turn has already repainted the whole screen, so
-drawing the bar in that frame is free and pinning it costs nothing until the
-next turn, while the fade spends an animation erasing the position the reader
-just asked for. Same reasoning as the seam line's missing fade-out timer in
-`PageTurnMarkerView`. Continuous scrolling keeps the platform behaviour, where
-the moving content already conveys progress and a persistent thumb only leaves
-a trail down the edge.
+WebView のスクロールバーは従来、ページ送りから約 250ms 後にフェードアウトしていました。E-Ink ではページ送り時に画面全体を再描画しているため、そのフレームにスクロールバーを描くコストはゼロであり、次のページ送りまで表示し続けても負担はありません。一方フェードアウトは、読者が確認したい位置表示をわざわざアニメーションで消すだけのコストになります（`PageTurnMarkerView` にフェードアウトタイマーを入れないのと同じ理由です）。通常の指スクロールでは画面の動き自体が進捗を伝えるうえ、常時表示すると端に軌跡が残るため、OS 標準の挙動を維持します。
 
-- `WebViewNavigationHelper.reportPageTurn()` sets
-  `isScrollbarFadingEnabled = false`. It is the join point of every turn path,
-  so normal, vertical-read and two-column reading are covered at once.
-- **Except** when `fix_scrolling.js` handled the turn inside the page (a CSS
-  scrollable container under the viewport centre, i.e. many SPAs): the web
-  view's own `scrollY` did not move, so a pinned bar would sit at the top
-  telling a lie. Those paths pass `nativeScroll = false`, which restores fading.
-- `EBWebView.clearPageTurnMarks()` takes down the seam line and the bar
-  together — they share a lifetime, ending at a finger scroll, a pinch or a
-  scale change. Setting `isScrollbarFadingEnabled = true` returns the platform
-  default and hides the bar immediately, so no timer of our own is needed.
-- `ViewUnit` wraps `captureDrawingCache()` in `withoutScrollbars {}`.
-  `View.draw()` paints scrollbars, so a pinned bar would otherwise be baked into
-  a saved screenshot and into what the image translator reads.
+- すべてのページ送り経路の合流点である `WebViewNavigationHelper.reportPageTurn()` で `isScrollbarFadingEnabled = false` を設定し、通常表示・縦書き・2 段組みを一括カバーします。
+- **例外**: `fix_scrolling.js` がページ内の CSS スクロールコンテナ（多くの SPA など）をスクロールした場合は WebView 本体の `scrollY` が動かないため、スクロールバーを固定表示すると誤った位置を示してしまいます。この経路では `nativeScroll = false` を渡して通常のフェード動作に戻します。
+- `EBWebView.clearPageTurnMarks()` でシームマーカーとスクロールバー表示を同時に解除します（指スクロール・ピンチ・倍率変更で終了）。`isScrollbarFadingEnabled = true` に戻すと即座に非表示になるため、独自タイマーは不要です。
+- `View.draw()` はスクロールバーも描画するため、`ViewUnit` では `captureDrawingCache()` を `withoutScrollbars {}` で囲み、スクリーンショット保存や画像翻訳の入力画像にスクロールバーが焼き込まれないようにしています。
 
-Not wired into the EPUB reader: `EpubReaderView` overrides
-`pageDownWithNoAnimation()` and never goes through `WebViewNavigationHelper`.
+EPUB リーダーでは `EpubReaderView` が `pageDownWithNoAnimation()` をオーバーライドして `WebViewNavigationHelper` を経由しないため対象外です。本機能にオン／オフ設定は設けていません。
 
-There is deliberately no setting for this.
+関連ファイル: `view/WebViewNavigationHelper.kt`, `view/EBWebView.kt`,
+`browser/NinjaWebViewClient.kt`, `unit/ViewUnit.kt`
 
-Files: `view/WebViewNavigationHelper.kt`, `view/EBWebView.kt`,
-`browser/NinjaWebViewClient.kt`, `unit/ViewUnit.kt`.
+## 12. OS の「戻る」ボタンでは履歴の先頭で必ずタブを閉じる
 
-## 12. The system back button always closes the tab
+タブ履歴の最初のページにいるときの *戻るキーの動作*（設定 → 動作、`sp_close_tab_when_no_more_back_history`）は、「タブを閉じる」か「前のページがない旨のトーストを出す」かを切り替える設定です。この設定を**アプリ内の戻る操作のみ**に適用するように変更しました。OS ナビゲーションバーの戻るボタンは「この画面を離れる」システム共通の操作であり、トーストだけ返されるとツールバー以外でタブを抜けられなくなるため、設定にかかわらず常にタブを閉じます。
 
-At the first page of a tab's history, *Back key behaviour* (`Settings →
-Behavior`, `sp_close_tab_when_no_more_back_history`) decides between closing the
-tab and showing a "no previous page" toast. That choice now applies to the
-in-app back button only. The OS navigation-bar button closes the tab either way:
-it is the system-wide "leave this screen" gesture, and a toast in answer to it
-leaves no way out of the tab but the toolbar.
+- `KeyInputController.handleBackKey()` に `fromSystemBack: Boolean = false` を追加し、既存の呼び出し元はデフォルト値のまま変更不要にしています。
+- `KeyHandler` の `KEYCODE_BACK` 分岐のみ `true` を渡します。ツールバーの戻るボタン・戻るに割り当てたジェスチャー・音量キーのダブルクリックはアプリ内操作として引き続き設定に従います。
+- 履歴が尽きる前の処理（タブ一覧ダイアログ・フルスクリーン動画・非表示ツールバーの復帰など）は従来どおりで、このフラグは履歴が空のときだけ参照されます。
 
-- `KeyInputController.handleBackKey()` takes `fromSystemBack: Boolean = false`;
-  the default keeps every existing call site unchanged.
-- Only `KeyHandler`'s `KEYCODE_BACK` branch passes `true`. The toolbar button,
-  the gestures bound to Back, and the volume-key double-click all stay on the
-  setting, being in-app actions.
-- Everything before that point — overview dialog, fullscreen video, a hidden
-  toolbar — is unchanged; the flag is read only once the history is exhausted.
+関連ファイル: `browser/BrowserController.kt`, `activity/BrowserActivity.kt`,
+`activity/WebAppActivity.kt`, `activity/KeyHandler.kt`
 
-Files: `browser/BrowserController.kt`, `activity/BrowserActivity.kt`,
-`activity/WebAppActivity.kt`, `activity/KeyHandler.kt`.
+## 13. リーダーモード時の BOOX インライン辞書オーバーレイ自動表示
 
-## 13. Automatic inline BOOX dictionary overlay in Reader Mode
+**デフォルトのテキスト選択メニューを表示**（`showDefaultActionMenu`）が有効で、かつ **リーダーモード**（`EBWebView.isReaderModeOn`）表示中のとき、BOOX 端末でテキストを選択すると Android 標準の選択メニューと併せてインライン辞書カードを自動表示します。毎回「辞書」をタップすることなく NeoReader に近い操作感で調べられます。
 
-When **Show Default Selected Text Menu** (`showDefaultActionMenu`) is enabled
-and a page is in **Reader Mode** (`EBWebView.isReaderModeOn`), selecting text
-on a BOOX device automatically displays an inline dictionary card alongside
-Android's native text-selection menu — matching NeoReader's lookup workflow
-without needing to tap "Dictionary" every time.
+- **BOOX ContentProvider 照会**: `InlineDictionaryProvider` インターフェース配下の `OnyxDictionaryProvider` が `content://com.onyx.dict.DictionaryProvider` を照会し、`resultFileFd` から UTF-8 JSON 結果を読み込みます（BOOX 辞書サービスのコールドスタート時 `state == 2` は短時間リトライ）。非 BOOX 端末では `isAvailable()` が `false` となりオーバーヘッドなしで休止します。
+- **反対側の半面に配置**: `WebViewJsBridge.getSelectionForDictionary()` が選択文字列と表示領域内での縦位置比率を返し、下半分での選択なら `MainContentLayout` の上端、上半分での選択なら下端にカードを配置します。
+- **フォーカスを奪わない E-Ink 向け UI**: `InlineDictionaryOverlay` は `MainContentLayout` 内に `FOCUS_BLOCK_DESCENDANTS`・`elevation = 0f`・4 辺の前景枠線（内部の `WebView` に塗り潰されない構成）で配置します。辞書タブには太字＋下線を付け、拡張子を除いた辞書ファイル名（`dictPath` / `files` の stem、取れない場合は `name`）を表示し、極細区切り線・BOOX 外部辞書起動ボタン（`辞書`）・閉じるボタン（`×`）を備えます。表示・スクロール・タブ切替を行っても Android のフローティング ActionMode は閉じません。
+- **ガードとライフサイクル**: 空白のみ・複数行・40 文字超の選択および編集可能フィールド内の選択では照会しません。選択ハンドルのドラッグ中は 250ms でデバウンスし、選択解除・ページ送り・再読み込み・タブ切替・リーダーモード終了・戻る操作・`onPause` でカードを閉じて実行中クエリをキャンセルします。設定トグルは追加していません。
 
-- **BOOX ContentProvider query**: `OnyxDictionaryProvider` (behind an
-  `InlineDictionaryProvider` interface) resolves
-  `content://com.onyx.dict.DictionaryProvider` and reads the UTF-8 JSON results
-  from `resultFileFd` (retrying briefly while BOOX cold-starts with
-  `state == 2`). On non-BOOX devices, `isAvailable()` returns `false` and the
-  overlay stays dormant with zero overhead.
-- **Opposite-half placement**: `WebViewJsBridge.getSelectionForDictionary()`
-  reports the selection text and its vertical center ratio in the visible
-  viewport; selections in the lower half place the card at the top of
-  `MainContentLayout`, and selections in the upper half place it at the bottom.
-- **Non-focusable e-ink UI**: `InlineDictionaryOverlay` lives inside
-  `MainContentLayout` with `FOCUS_BLOCK_DESCENDANTS`, `elevation = 0f`, a crisp
-  4-sided foreground border (so the inner `WebView` never overdraws it), bold +
-  underline dictionary tabs named after the storage filename without extension
-  (`dictPath`/`files` stem, falling back to `name`), hairline dividers, an
-  external BOOX dictionary shortcut (`辞書`), and a close (`×`) button. Opening,
-  scrolling, or switching tabs leaves Android's floating ActionMode intact.
-- **Guards & lifecycle**: Blank, multi-line, or >40-character selections and
-  editable-field menus do not trigger lookup. Handle drags debounce at 250ms;
-  selection clear, page turns, reload, tab switch, leaving Reader Mode, `Back`,
-  and `onPause` dismiss the card and cancel in-flight queries. No preference
-  toggle is added.
-
-Files: `unit/InlineDictionaryProvider.kt` (new),
-`view/InlineDictionaryOverlay.kt` (new), `view/MainContentLayout.kt`,
+関連ファイル: `unit/InlineDictionaryProvider.kt`（新規）,
+`view/InlineDictionaryOverlay.kt`（新規）, `view/MainContentLayout.kt`,
 `view/WebViewJsBridge.kt`, `view/EBWebView.kt`,
 `activity/delegates/ActionModeDelegate.kt`, `activity/delegates/TabManager.kt`,
 `activity/BrowserActivity.kt`, `assets/text_selection_change.js`,
 `AndroidManifest.xml`, `res/values/ids.xml`,
-`test/.../unit/InlineDictionaryProviderTest.kt` (new).
-
+`test/.../unit/InlineDictionaryProviderTest.kt`（新規）
 
 ---
 
-## 14. App PIN
+## 14. アプリの PIN ロック
 
-Settings → App PIN enables a case-sensitive PIN of 4–64 ASCII letters or
-digits. Existing installations start with protection off. Enabling it keeps
-the same app ID, WebView profile, preferences, databases and persistent
-cookies. Forgetting the PIN or losing the Keystore key requires clearing app
-data. There is no recovery PIN.
+設定 → *アプリのPINロック* から、半角英数字（大文字・小文字区別）4〜64 文字の PIN ロックを有効にできます。既存インストール環境では初期状態オフのまま開始し、有効化しても同じアプリ ID・WebView プロファイル・設定・データベース・永続 Cookie を維持します。PIN を忘れた場合や Keystore 鍵が失われた場合はアプリデータの消去が必要で、リカバリー PIN はありません。
 
-- A fresh process starts locked. Screen off locks by default. The optional
-  background timeout is off by default and supports 1, 5, 15, 30 or 60 minutes.
-  Entering App PIN settings when a PIN is enabled requires the current PIN
-  once; once verified, lock timing settings (*Lock on screen off* and a
-  high-contrast e-ink dialog for *Lock after leaving EinkBro*) and PIN
-  management (*Change PIN* on its own sub-screen, and *Disable PIN*) are
-  separated cleanly.
-- Unlocking and settings verification default to a large, high-contrast
-  built-in keypad (without opening the system IME): a 3×4 numeric keypad for
-  digit-only PINs, and a full ASCII QWERTY + digit keypad (with Shift / Caps
-  Lock) for alphanumeric PINs, with a one-tap toggle to switch to system IME
-  input when needed. Legacy v1 PIN records remain readable and automatically
-  migrate their numeric/alphanumeric flag to v2 on unlock.
-- All activities share an in-memory session. The PIN screen runs before
-  fragment restoration and intent handling, including web apps and EPUBs.
-  Locking recreates activities and closes live WebViews. Tabs can reload and
-  unsaved page edits can be lost. Locking skips the normal clear-on-exit path.
-  Pausing a protected, non-incognito browser flushes WebView cookies in
-  application scope so the write can finish across activity recreation.
-  Protected windows use FLAG_SECURE and automatic video PiP is disabled.
-  PIN forms exclude autofill and content capture and hide overlays on
-  supported Android versions.
-- A random salt, PBKDF2 and an Android Keystore HMAC key bind the verifier
-  to this installation. The verifier and retry counters live in noBackupFilesDir,
-  outside settings exports. After five failures the delay starts at 15 seconds
-  and doubles up to 15 minutes. A process restart does not clear the counter.
-- Release builds disable app debugging and WebView inspection regardless of
-  the legacy debug preference. Version code 160702 puts the first protected
-  release above pre-lock version 160701 for Android downgrade checks.
-  Android automatic backup and device transfer
-  are disabled. Manual browser exports remain available after unlocking.
+- プロセス新規起動時はロック状態から開始します。スリープ（画面消灯）時の再ロックはデフォルト ON、バックグラウンド再ロックはデフォルトオフ（1・5・15・30・60 分を選択可能）です。PIN 有効時に設定画面へ入るには現在の PIN を一度確認し、認証後は「ロックのタイミング」（*画面が消えたらロック* と、E-Ink 向け高コントラストダイアログによる *バックグラウンドでの再ロック*）と「PINの管理」（独立サブ画面の *PINを変更* と、確認ダイアログ付きの *PINを無効にする*）を分離して操作できます。
+- ロック解除画面および設定認証画面では、システム IME を自動で開かずに大きめの高コントラスト独自キーパッドをデフォルト表示します。数字のみの PIN なら 3×4 の数字キーパッド、英字を含む PIN なら Shift / Caps Lock 対応の ASCII QWERTY＋数字キーパッドを出し分け、下部ボタンから 1 タップでシステム IME 入力にも切り替えられます。旧 v1 形式の PIN レコードも互換維持しており、ロック解除時に数字のみかどうかの判定フラグを自動で v2 形式へ移行します。
+- すべての Activity でインメモリの認証セッションを共有します。PIN 画面は WebApp や EPUB リーダーを含め、Fragment 復元やインテント処理より前に表示されます。ロック時は全 Activity を再生成して稼働中の WebView を破棄します（タブの再読み込みや未保存フォーム内容の消失が起こり得ます）。ロック時には通常の終了時データ消去経路をスキップし、非シークレットの保護対象ブラウザが `onPause` するときはアプリケーションスコープで WebView の Cookie をフラッシュして、再生成をまたいでも書き込みが完了するようにしています。保護対象のウィンドウには `FLAG_SECURE` を設定し、自動動画 PiP を無効化しています。PIN 画面ではオートフィル・コンテンツキャプチャを除外し、対応 Android バージョンではオーバーレイウィンドウを非表示にします。
+- ランダムソルト＋PBKDF2＋Android Keystore の HMAC 鍵により、検証情報をこの端末・インストールに紐づけています。検証情報と失敗回数カウンタは設定エクスポート対象外の `noBackupFilesDir` に保存します。5 回連続で失敗すると 15 秒から待機時間が始まり、以降倍増して最大 15 分まで延長されます。プロセス再起動や端末再起動でもカウンタはリセットされません。
+- Release ビルドでは旧デバッグ設定の有無にかかわらずアプリのデバッグおよび WebView リモートデバッグを無効化しています。ダウングレード判定のため、保護機能導入前のバージョンコード `160701` より大きい `160702` を付与しました。Android の自動バックアップおよび端末間データ転送は無効化しています（ロック解除後の手動エクスポートは引き続き利用可能です）。
 
-The PIN is an access check. WebView retains its own storage and cookies
-without an extra layer of PIN encryption. A compromised OS or root access can
-expose sessions or bypass the checks. Keep USB and wireless debugging off
-outside development and revoke account sessions promptly if the device is lost.
+PIN ロックはアプリ操作のアクセス制御であり、WebView 自体のストレージや Cookie に追加の PIN 暗号化層を設けるものではありません。OS が侵害された場合や root 権限を取得された場合はセッションが露出したりチェックを回避されたりする可能性があります。開発時以外は USB / ワイヤレスデバッグをオフにし、端末紛失時は速やかに各サービスのセッションを取り消してください。
 
-Files: `security/PinPolicy.kt`, `security/PinStore.kt`, `security/AppLock.kt`,
+関連ファイル: `security/PinPolicy.kt`, `security/PinStore.kt`, `security/AppLock.kt`,
 `security/PinScreen.kt`, `activity/ProtectedActivity.kt`,
 `res/values*/pin.xml`, `res/drawable/ic_app_lock.xml`,
 `res/xml/data_extraction_rules.xml`,
-`test/.../security/PinPolicyTest.kt`.
+`test/.../security/PinPolicyTest.kt`
 
-## New preference keys
+## 追加された Preference キー一覧
 
-| Key | Type | Default |
+| キー | 型 | デフォルト値 |
 | --- | --- | --- |
 | `sp_toolbar_icon_spacing` | Int (dp) | `0` |
 | `sp_second_toolbar_enabled` | Boolean | `false` |
-| `sp_second_toolbar_icons` | String (ordinals) | `defaultSecondActions` |
-| `sp_second_toolbar_icons_for_large` | String (ordinals) | `defaultSecondActions` |
+| `sp_second_toolbar_icons` | String (ordinal 列) | `defaultSecondActions` |
+| `sp_second_toolbar_icons_for_large` | String (ordinal 列) | `defaultSecondActions` |
 | `sp_content_margin_top` | Int (dp) | `0` |
 | `sp_content_margin_bottom` | Int (dp) | `0` |
-| `sp_reader_padding_left` | Int (CSS px) | old `sp_reader_padding_horizontal`, else `10` |
-| `sp_reader_padding_right` | Int (CSS px) | old `sp_reader_padding_horizontal`, else `10` |
+| `sp_reader_padding_left` | Int (CSS px) | 旧 `sp_reader_padding_horizontal`、未設定時は `10` |
+| `sp_reader_padding_right` | Int (CSS px) | 旧 `sp_reader_padding_horizontal`、未設定時は `10` |
 | `sp_page_turn_marker` | Boolean | `true` |
 
-New strings are in `values/strings.xml` and `values-ja/strings.xml`; the other
-locales fall back to the default resources.
+追加した文字列リソースは `values/strings.xml`・`values-ja/strings.xml`（および PIN 用の `values/pin.xml`・`values-ja/pin.xml`）に収録しており、他言語はデフォルトリソースへフォールバックします。
 
-## Building
+## ビルド要件
 
-The project needs JDK 17 or 21 (AGP 8.13.2 / Gradle 8.14.5), Android SDK
-Platform 36, NDK `27.0.12077973`, and CMake `3.22.1`.
+JDK 17 または 21（AGP 8.13.2 / Gradle 8.14.5）、Android SDK Platform 36、NDK `27.0.12077973`、CMake `3.22.1` が必要です。
 
-    JAVA_HOME=<JDK 17 or 21> ./gradlew assembleDebug
+```sh
+JAVA_HOME=<JDK 17 or 21> ./gradlew assembleDebug
+```
