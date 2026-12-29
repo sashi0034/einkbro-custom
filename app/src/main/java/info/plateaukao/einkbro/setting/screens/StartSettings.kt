@@ -46,12 +46,6 @@ fun buildStartSettingItems(deps: SettingScreenDeps): List<SettingItemInterface> 
             )
         ),
         BooleanSettingItem(
-            R.string.setting_title_debug,
-            0,
-            R.string.setting_summary_debug,
-            config.browser::debugWebView
-        ),
-        BooleanSettingItem(
             R.string.setting_title_remote,
             0,
             R.string.setting_summary_remote,

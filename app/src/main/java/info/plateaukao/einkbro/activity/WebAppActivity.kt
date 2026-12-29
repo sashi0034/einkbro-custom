@@ -15,12 +15,12 @@ class WebAppActivity : BrowserActivity() {
 
     private var startUri: Uri = Uri.EMPTY
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
         val uri = intent.data
         val valid = uri?.scheme in listOf("http", "https") && !uri?.host.isNullOrBlank()
         startUri = if (valid) uri!! else Uri.parse("about:blank")
         intent.data = startUri
-        super.onCreate(savedInstanceState)
+        super.onUnlockedCreate(savedInstanceState)
         if (!valid) {
             finish()
             return
@@ -34,6 +34,7 @@ class WebAppActivity : BrowserActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        if (!contentAllowed || !browserState.isWebViewInitialized) return super.onSaveInstanceState(outState)
         outState.putBundle("webAppState", Bundle().also { ebWebView.saveState(it) })
         outState.putBoolean("webAppControls", browserState.binding.appBar.isVisible)
         super.onSaveInstanceState(outState)

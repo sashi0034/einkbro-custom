@@ -68,8 +68,9 @@ android {
         // reaching BrowserActivity.onKeyDown -> KeyHandler; the manifest opts out
         // via enableOnBackInvokedCallback=false.
         targetSdk = 36
-        versionCode = 16_07_01
-        versionName = "16.7.1"
+        // Keep pre-lock builds (160701) below the protected release for downgrade checks.
+        versionCode = 16_07_02
+        versionName = "16.7.1-pin2"
 
         // Google Drive backup sync: an "installed app" OAuth client (not a secret;
         // PKCE, no client secret) with the reversed-client-id custom-scheme redirect.
@@ -88,6 +89,7 @@ android {
 
     buildTypes {
         getByName("release") {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             // Must stay on `proguard-android-optimize.txt`: dropping it to the plain

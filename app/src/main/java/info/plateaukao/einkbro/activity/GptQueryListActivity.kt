@@ -78,7 +78,7 @@ class GptQueryListActivity : LocaleAwareComponentActivity()  {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN &&
+        if (contentAllowed && event.action == KeyEvent.ACTION_DOWN &&
             (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP)
         ) {
             volumeKeyEvents.tryEmit(keyCode)
@@ -87,8 +87,7 @@ class GptQueryListActivity : LocaleAwareComponentActivity()  {
         return super.onKeyDown(keyCode, event)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         exportGptQueriesLauncher =
             IntentUnit.createResultLauncher(this) {

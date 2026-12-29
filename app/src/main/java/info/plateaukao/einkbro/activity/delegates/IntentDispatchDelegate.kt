@@ -73,6 +73,24 @@ class IntentDispatchDelegate(
             overviewDialogControllerProvider().hide()
         }
 
+        // Explicit intents can bypass the manifest scheme filters. Never pass script
+        // URLs to a WebView, including through search/share in the active tab.
+        val incoming = when (intent.action) {
+            ACTION_VIEW -> intent.dataString
+            Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(SearchManager.QUERY)
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_PROCESS_TEXT -> intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT)
+            ACTION_DICT -> intent.getStringExtra("EXTRA_QUERY")
+            else -> null
+        }
+        if ((intent.action == ACTION_VIEW && intent.scheme?.lowercase() !in
+                setOf("http", "https", "einkbro", "einkbros", "file", "content")) ||
+            incoming?.filterNot { it <= ' ' }?.startsWith("javascript:", ignoreCase = true) == true
+        ) {
+            initSavedTabs { addAlbum("", config.favoriteUrl, true) }
+            return
+        }
+
         when (intent.action) {
             "", Intent.ACTION_MAIN -> {
                 initSavedTabs { addAlbum("", config.favoriteUrl, true) }

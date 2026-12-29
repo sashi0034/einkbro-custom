@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.View.GONE
 import android.view.View.VISIBLE
+import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.CustomViewCallback
 import android.webkit.WebView
@@ -35,9 +36,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.R
+import info.plateaukao.einkbro.security.AppLock
 import info.plateaukao.einkbro.browser.AlbumController
 import info.plateaukao.einkbro.browser.BrowserContainer
 import info.plateaukao.einkbro.browser.BrowserAction
@@ -122,6 +123,7 @@ import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import io.github.edsuns.adfilter.AdFilter
 import io.github.edsuns.adfilter.FilterViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,11 +131,12 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel as koinViewModel
 
 
-open class BrowserActivity : FragmentActivity(), BrowserController {
+open class BrowserActivity : ProtectedActivity(), BrowserController {
     protected open var shouldRunClearService: Boolean = true
 
     // DI
     private val config: ConfigManager by inject()
+    private val appScope: CoroutineScope by inject()
     private val bookmarkManager: BookmarkManager by inject()
     private val recordDb: RecordRepository by inject()
     private val searchSuggestionViewModel: SearchSuggestionViewModel by inject()
@@ -927,9 +930,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(null)
-
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
         binding = MainActivityLayout.create(this)
 
         savedInstanceState?.let {
@@ -1004,13 +1005,13 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         )
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
+    override fun onUnlockedIntent(intent: Intent) {
         dispatchIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
+        if (!contentAllowed) return
         displayConfigDelegate.onResume()
         if (config.restartChanged) { config.restartChanged = false; dialogManager.showRestartConfirmDialog() }
         statusbarViewController.refresh()
@@ -1049,6 +1050,13 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun onPause() {
         super.onPause()
+        if (!contentCreated) return
+        // WebView batches persistent cookie writes. Finish them outside the
+        // activity scope so a lock-triggered recreation cannot cancel the flush.
+        if (AppLock.enabled && browserState.isWebViewInitialized && !ebWebView.incognito) {
+            val cookies = CookieManager.getInstance()
+            appScope.launch(Dispatchers.IO) { cookies.flush() }
+        }
         actionModeDelegate.onPause()
         if (!config.browser.continueMedia && !isMeetPipCriteria() && browserState.isWebViewInitialized) ebWebView.pauseTimers()
     }
@@ -1058,20 +1066,22 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
+        if (AppLock.checkLock() || !contentAllowed) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         HelperUnit.handlePermissionsResult(requestCode, grantResults)
     }
 
     override fun onDestroy() {
+        if (!contentCreated) return super.onDestroy()
         ttsViewModel.reset()
         tabManager.updateSavedAlbumInfo()
-        if (config.clearWhenQuit && shouldRunClearService) startService(Intent(this, ClearService::class.java))
+        if (contentAllowed && config.clearWhenQuit && shouldRunClearService) startService(Intent(this, ClearService::class.java))
         browserContainer.clear()
         if (isTwoPaneControllerInitialized()) twoPaneController.destroy()
         unregisterReceiver(downloadReceiver)
         config.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
         chromeSetupDelegate.dispose()
-        keyHandler.dispose()
+        if (browserState.isWebViewInitialized) keyHandler.dispose()
         actionModeDelegate.onDestroy()
         super.onDestroy()
     }
@@ -1083,7 +1093,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_MODERATE) {
+        if (contentAllowed && level >= TRIM_MEMORY_MODERATE) {
             for (controller in browserContainer.list()) {
                 if (controller != currentAlbumController) controller.pauseWebView()
             }
@@ -1093,7 +1103,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        displayConfigDelegate.onConfigurationChanged(newConfig)
+        if (contentAllowed) displayConfigDelegate.onConfigurationChanged(newConfig)
     }
 
     override fun onUserLeaveHint() {
@@ -1101,18 +1111,18 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         if (isMeetPipCriteria()) enterPipMode()
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = keyHandler.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
-    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean = keyHandler.onKeyLongPress(keyCode, event) || super.onKeyLongPress(keyCode, event)
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = keyHandler.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = contentAllowed && keyHandler.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean = contentAllowed && keyHandler.onKeyLongPress(keyCode, event) || super.onKeyLongPress(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = contentAllowed && keyHandler.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
 
     override fun onActionModeStarted(mode: ActionMode) {
-        actionModeDelegate.onActionModeStarted(mode)
+        if (contentAllowed) actionModeDelegate.onActionModeStarted(mode)
         super.onActionModeStarted(mode)
     }
 
     override fun onActionModeFinished(mode: ActionMode?) {
         super.onActionModeFinished(mode)
-        actionModeDelegate.onActionModeFinished(mode)
+        if (contentAllowed) actionModeDelegate.onActionModeFinished(mode)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -1160,7 +1170,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         composeToolbarViewController.updateRefresh(isRunning)
     }
 
-    private fun isMeetPipCriteria() = config.browser.enableVideoPip && fullscreenDelegate.fullscreenHolder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+    private fun isMeetPipCriteria() = contentAllowed && !AppLock.enabled && config.browser.enableVideoPip && fullscreenDelegate.fullscreenHolder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun enterPipMode() { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }

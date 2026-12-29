@@ -53,8 +53,7 @@ import sh.calvin.reorderable.ReorderableRow
 class StatusbarConfigActivity : LocaleAwareComponentActivity() {
     private val config: ConfigManager by inject()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         val initial = config.ui.statusbarItems
         setContent {

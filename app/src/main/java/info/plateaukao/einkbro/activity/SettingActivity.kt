@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -112,7 +111,7 @@ import java.util.Locale
 import java.util.TimeZone
 import info.plateaukao.einkbro.view.compose.onTopBar
 
-class SettingActivity : FragmentActivity(), BackupOps {
+class SettingActivity : ProtectedActivity(), BackupOps {
     private val config: ConfigManager by inject()
     private val driveRepository: GoogleDriveRepository by inject()
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
@@ -179,10 +178,7 @@ class SettingActivity : FragmentActivity(), BackupOps {
 
 
     @OptIn(ExperimentalComposeUiApi::class)
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
         val routeName = intent.getStringExtra(KEY_ROUTE) ?: Main.name
         setContent {
             val navController: NavHostController = rememberNavController()
@@ -544,7 +540,9 @@ class SettingActivity : FragmentActivity(), BackupOps {
 
     private val deps = SettingScreenDeps(this, config, lifecycleScope, this)
 
-    private val mainSettings = buildMainSettingItems()
+    private val mainSettings = buildMainSettingItems {
+        startActivity(Intent(this, PinSettingsActivity::class.java))
+    }
     private val uiSettingItems = buildUiSettingItems(deps)
     private val behaviorSettingItems = buildBehaviorSettingItems(deps)
     private val toolbarSettingItems = buildToolbarSettingItems(deps)

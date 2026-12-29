@@ -50,8 +50,7 @@ class AdBlockSettingActivity : LocaleAwareComponentActivity() {
     private val viewModel: FilterViewModel = AdFilter.get().viewModel
     private val dialogManager by lazy { DialogManager(this) }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         setContent {
             MyTheme {

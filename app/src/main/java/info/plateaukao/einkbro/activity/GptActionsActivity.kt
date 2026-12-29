@@ -70,8 +70,7 @@ import info.plateaukao.einkbro.view.compose.onTopBar
 class GptActionsActivity : LocaleAwareComponentActivity() {
     private val config: ConfigManager by inject()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         val actionIndex = intent?.getIntExtra("actionIndex", -1) ?: -1
         val defaultActionType = config.ai.getDefaultActionType()

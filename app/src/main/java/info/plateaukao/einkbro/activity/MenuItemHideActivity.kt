@@ -53,8 +53,7 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 class MenuItemHideActivity : LocaleAwareComponentActivity() {
     private val config: ConfigManager by inject()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         setContent {
             var hidden by remember {

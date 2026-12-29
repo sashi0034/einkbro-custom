@@ -12,13 +12,14 @@ import info.plateaukao.einkbro.activity.SettingRoute.Search
 import info.plateaukao.einkbro.activity.SettingRoute.StartControl
 import info.plateaukao.einkbro.activity.SettingRoute.Toolbar
 import info.plateaukao.einkbro.activity.SettingRoute.Ui
+import info.plateaukao.einkbro.setting.ActionSettingItem
 import info.plateaukao.einkbro.setting.DividerSettingItem
 import info.plateaukao.einkbro.setting.LinkSettingItem
 import info.plateaukao.einkbro.setting.NavigateSettingItem
 import info.plateaukao.einkbro.setting.SettingItemInterface
 import info.plateaukao.einkbro.setting.VersionSettingItem
 
-fun buildMainSettingItems(): List<SettingItemInterface> = listOf(
+fun buildMainSettingItems(openPinSettings: () -> Unit): List<SettingItemInterface> = listOf(
     NavigateSettingItem(R.string.setting_title_ui, R.drawable.ic_phone, destination = Ui),
     NavigateSettingItem(
         R.string.setting_title_toolbar,
@@ -67,6 +68,7 @@ fun buildMainSettingItems(): List<SettingItemInterface> = listOf(
         R.drawable.ic_chat_gpt,
         destination = ChatGPT
     ),
+    ActionSettingItem(R.string.pin_title, R.drawable.ic_app_lock, action = openPinSettings),
     LinkSettingItem.Manual,
     VersionSettingItem(
         R.string.menu_other_info,

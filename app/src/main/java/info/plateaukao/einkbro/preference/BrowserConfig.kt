@@ -16,7 +16,6 @@ class BrowserConfig(private val sp: SharedPreferences) {
     var autoFillForm by BooleanPreference(sp, K_AUTO_FILL, true)
     var shouldTrimInputUrl by BooleanPreference(sp, K_TRIM_INPUT_URL, false)
     var shouldPruneQueryParameters by BooleanPreference(sp, K_PRUNE_QUERY_PARAMETERS, false)
-    var debugWebView by BooleanPreference(sp, K_DEBUG_WEBVIEW, false)
     // Off by default: this lets a file:// page read other local files (the app's own
     // shared_prefs/databases included) and reach any origin. See GHSA-rcv7-662w-4gvr.
     var enableRemoteAccess by BooleanPreference(sp, K_ENABLE_REMOTE_ACCESS, false)
@@ -82,7 +81,6 @@ class BrowserConfig(private val sp: SharedPreferences) {
         const val K_AUTO_FILL = "sp_auto_fill"
         const val K_TRIM_INPUT_URL = "sp_trim_input_url"
         const val K_PRUNE_QUERY_PARAMETERS = "sp_prune_query_parameter"
-        const val K_DEBUG_WEBVIEW = "sp_debug_webview"
         const val K_ENABLE_REMOTE_ACCESS = "sp_remote"
         const val K_ENABLE_IMAGES = "SP_IMAGES_9"
         const val K_ENABLE_VIDEO_AUTO_FULLSCREEN = "sp_video_auto_fullscreen"

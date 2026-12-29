@@ -46,8 +46,7 @@ class DataListActivity : LocaleAwareComponentActivity() {
     private lateinit var whitelistType: BaseWhiteListType
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         whitelistType = getWhitelistType()
         setContent {

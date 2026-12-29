@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.browser.AdBlock
 import info.plateaukao.einkbro.browser.Cookie
@@ -32,7 +31,7 @@ import org.koin.core.component.inject
  * FragmentActivity (not LocaleAwareComponentActivity) because the custom
  * CSS/JS editors are DialogFragments.
  */
-class SiteSettingsActivity : FragmentActivity(), KoinComponent {
+class SiteSettingsActivity : ProtectedActivity(), KoinComponent {
     private val config: ConfigManager by inject()
     private val adBlock: AdBlock by inject()
     private val javascript: Javascript by inject()
@@ -46,8 +45,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         val url = intent.getStringExtra(KEY_URL).orEmpty()
 

@@ -16,7 +16,6 @@ import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.lifecycle.LifecycleCoroutineScope
-import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.browser.AlbumCallback
 import info.plateaukao.einkbro.browser.AlbumController
@@ -524,10 +523,6 @@ open class EBWebView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun initWebView() {
-        if (BuildConfig.DEBUG || config.browser.debugWebView) {
-            setWebContentsDebuggingEnabled(true)
-        }
-
         setWebViewClient(webViewClient)
         setWebChromeClient(webChromeClient)
         setDownloadListener(downloadListener)

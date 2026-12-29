@@ -9,7 +9,6 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.compose.setContent
-import androidx.fragment.app.FragmentActivity
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.util.Constants.Companion.ACTION_DICT
 import info.plateaukao.einkbro.view.dialog.compose.TranslateDialogFragment
@@ -17,11 +16,10 @@ import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class DictActivity : FragmentActivity() {
+class DictActivity : ProtectedActivity() {
     private val config: ConfigManager by inject()
     private val translationViewModel: TranslationViewModel by viewModel()
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
         setContent {}
 
         hideStatusBar()
@@ -31,8 +29,7 @@ class DictActivity : FragmentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
+    override fun onUnlockedIntent(intent: Intent) {
         when (intent.action) {
             in listOf("colordict.intent.action.PICK_RESULT", "colordict.intent.action.SEARCH") -> {
                 if (!config.ai.externalSearchWithGpt) {

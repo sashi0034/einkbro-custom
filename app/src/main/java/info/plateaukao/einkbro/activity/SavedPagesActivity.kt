@@ -42,8 +42,7 @@ import java.util.Locale
 class SavedPagesActivity : LocaleAwareComponentActivity() {
     private val viewModel: SavedPageViewModel by koinViewModel()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
         setContent {
             ListScaffold(
                 title = stringResource(R.string.saved_pages),

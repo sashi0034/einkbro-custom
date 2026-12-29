@@ -12,6 +12,8 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Looper
+import android.webkit.WebView
+import info.plateaukao.einkbro.security.AppLock
 import android.preference.PreferenceManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -102,6 +104,8 @@ class EinkBroApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLock.initialize(this)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         startKoin {
             androidContext(this@EinkBroApplication)

@@ -360,6 +360,57 @@ Files: `unit/InlineDictionaryProvider.kt` (new),
 
 ---
 
+## 14. App PIN
+
+Settings → App PIN enables a case-sensitive PIN of 4–64 ASCII letters or
+digits. Existing installations start with protection off. Enabling it keeps
+the same app ID, WebView profile, preferences, databases and persistent
+cookies. Forgetting the PIN or losing the Keystore key requires clearing app
+data. There is no recovery PIN.
+
+- A fresh process starts locked. Screen off locks by default. The optional
+  background timeout is off by default and supports 1, 5, 15, 30 or 60 minutes.
+  Entering App PIN settings when a PIN is enabled requires the current PIN
+  once; once verified, lock timing settings (*Lock on screen off* and a
+  high-contrast e-ink dialog for *Lock after leaving EinkBro*) and PIN
+  management (*Change PIN* on its own sub-screen, and *Disable PIN*) are
+  separated cleanly.
+- Unlocking and settings verification default to a large, high-contrast
+  built-in keypad (without opening the system IME): a 3×4 numeric keypad for
+  digit-only PINs, and a full ASCII QWERTY + digit keypad (with Shift / Caps
+  Lock) for alphanumeric PINs, with a one-tap toggle to switch to system IME
+  input when needed. Legacy v1 PIN records remain readable and automatically
+  migrate their numeric/alphanumeric flag to v2 on unlock.
+- All activities share an in-memory session. The PIN screen runs before
+  fragment restoration and intent handling, including web apps and EPUBs.
+  Locking recreates activities and closes live WebViews. Tabs can reload and
+  unsaved page edits can be lost. Locking skips the normal clear-on-exit path.
+  Pausing a protected, non-incognito browser flushes WebView cookies in
+  application scope so the write can finish across activity recreation.
+  Protected windows use FLAG_SECURE and automatic video PiP is disabled.
+  PIN forms exclude autofill and content capture and hide overlays on
+  supported Android versions.
+- A random salt, PBKDF2 and an Android Keystore HMAC key bind the verifier
+  to this installation. The verifier and retry counters live in noBackupFilesDir,
+  outside settings exports. After five failures the delay starts at 15 seconds
+  and doubles up to 15 minutes. A process restart does not clear the counter.
+- Release builds disable app debugging and WebView inspection regardless of
+  the legacy debug preference. Version code 160702 puts the first protected
+  release above pre-lock version 160701 for Android downgrade checks.
+  Android automatic backup and device transfer
+  are disabled. Manual browser exports remain available after unlocking.
+
+The PIN is an access check. WebView retains its own storage and cookies
+without an extra layer of PIN encryption. A compromised OS or root access can
+expose sessions or bypass the checks. Keep USB and wireless debugging off
+outside development and revoke account sessions promptly if the device is lost.
+
+Files: `security/PinPolicy.kt`, `security/PinStore.kt`, `security/AppLock.kt`,
+`security/PinScreen.kt`, `activity/ProtectedActivity.kt`,
+`res/values*/pin.xml`, `res/drawable/ic_app_lock.xml`,
+`res/xml/data_extraction_rules.xml`,
+`test/.../security/PinPolicyTest.kt`.
+
 ## New preference keys
 
 | Key | Type | Default |

@@ -18,8 +18,8 @@ class EpubReaderActivity: BrowserActivity() {
     override var shouldRunClearService: Boolean = false
     private lateinit var epubReader: EpubReaderView
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
+        super.onUnlockedCreate(savedInstanceState)
 
         initUI()
     }
@@ -34,6 +34,7 @@ class EpubReaderActivity: BrowserActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!contentAllowed) return
         composeToolbarViewController.updateIcons()
     }
 

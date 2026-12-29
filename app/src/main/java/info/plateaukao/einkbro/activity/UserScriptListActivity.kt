@@ -70,8 +70,7 @@ import org.koin.android.ext.android.inject
 class UserScriptListActivity : LocaleAwareComponentActivity() {
     private val userScriptManager: UserScriptManager by inject()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         // Only the URL crosses the Intent boundary: multi-MB script bodies overflow the
         // 1MB Binder transaction limit (TransactionTooLargeException), and fetching here

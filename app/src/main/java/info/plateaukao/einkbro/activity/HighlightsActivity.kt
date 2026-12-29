@@ -79,8 +79,7 @@ class HighlightsActivity : LocaleAwareComponentActivity() {
         BrowserUnit.createFilePicker(exportHighlightsLauncher, "highlights.html")
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         exportHighlightsLauncher =
             IntentUnit.createResultLauncher(this) {

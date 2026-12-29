@@ -50,8 +50,7 @@ class SiteRuleListActivity : LocaleAwareComponentActivity() {
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
     private var rules by mutableStateOf<List<DomainConfigurationData>>(emptyList())
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onUnlockedCreate(savedInstanceState: Bundle?) {
 
         setContent {
             ListScaffold(
@@ -83,6 +82,7 @@ class SiteRuleListActivity : LocaleAwareComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!contentAllowed) return
         reload()
     }
 
