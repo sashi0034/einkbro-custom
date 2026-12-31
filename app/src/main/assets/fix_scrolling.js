@@ -14,9 +14,15 @@
         return findScrollableParent(element.parentElement);
     }
 
+    function viewport() {
+        var v = window.visualViewport;
+        return v || {offsetTop: 0, offsetLeft: 0, width: window.innerWidth, height: window.innerHeight};
+    }
+
     function findInnerScrollable() {
-        var centerX = window.innerWidth / 2;
-        var centerY = window.innerHeight / 2;
+        var v = viewport();
+        var centerX = v.offsetLeft + v.width / 2;
+        var centerY = v.offsetTop + v.height / 2;
         var element = document.elementFromPoint(centerX, centerY);
         var fromCenter = findScrollableParent(element);
         if (fromCenter) return fromCenter;
@@ -62,31 +68,74 @@
         try { androidApp.setTouchOnInnerScrollable(false); } catch (ex) {}
     }, true);
 
-    window.__einkbroPageScroll = function(direction, offsetPercent, offsetPx) {
-        var scrollable = findInnerScrollable();
-        if (!scrollable) return "false";
-
-        // offsetPx is in CSS pixels (matching clientHeight). Clamp so a large
-        // reserved offset on a short inner container never scrolls backwards.
-        var step = scrollable.clientHeight * (1 - offsetPercent) - offsetPx;
-        if (step <= 0) {
-            step = Math.max(1, Math.floor(scrollable.clientHeight * 0.5));
+    // Intersect the scrollport with the screen, then trim overlapping bars.
+    // Probe only the edges at turn time, so expanding a chat composer or hiding
+    // a header takes effect without tracking changes across the whole DOM.
+    function readingArea(scroller, v) {
+        var top = v.offsetTop, bottom = top + v.height;
+        var left = v.offsetLeft, right = left + v.width;
+        if (scroller) {
+            var rect = scroller.getBoundingClientRect();
+            var y = rect.top + scroller.clientTop;
+            top = Math.max(top, y);
+            bottom = Math.min(bottom, y + scroller.clientHeight);
+            left = Math.max(left, rect.left);
+            right = Math.min(right, rect.right);
         }
-        var scrollAmount = direction * step;
+
+        var start = top, end = bottom;
+        var width = right - left, height = bottom - top;
+        var seen = new Set();
+        function probe(x, y) {
+            var el = document.elementFromPoint(x, y);
+            // A sibling covering an inner scrollport stays still even when it
+            // uses ordinary flow or absolute positioning (e.g. a chat footer).
+            var outside = scroller && el && !scroller.contains(el);
+            for (; el && el !== scroller && el !== document.body; el = el.parentElement) {
+                if (seen.has(el) || (outside && el.contains(scroller))) break;
+                seen.add(el);
+                var style = window.getComputedStyle(el);
+                if (!outside && style.position !== 'fixed' && style.position !== 'sticky') continue;
+                var r = el.getBoundingClientRect();
+                // Ignore floating icons, side rails and full-screen wrappers.
+                if (r.width < width * 0.5 || r.height > height * 0.5 || style.opacity === '0') continue;
+                if (r.top <= start + 32 && r.bottom < bottom) start = Math.max(start, r.bottom);
+                else if (r.bottom >= end - 32 && r.top > top) end = Math.min(end, r.top);
+            }
+        }
+        // The second probe reaches rounded/inset bars and stacked controls.
+        for (var i = 0; i < 2; i++) {
+            var inset = Math.min(i ? 36 : 2, (end - start) / 4);
+            probe(left + width * 0.35, start + inset);
+            probe(left + width * 0.65, end - inset);
+        }
+        return end > start ? [start, end] : [top, bottom];
+    }
+
+    window.__einkbroPageScroll = function(direction, offsetPercent, offsetFraction) {
+        var v = viewport();
+        if (!v.height) return "false";
+        var scrollable = findInnerScrollable();
+        var area = readingArea(scrollable, v);
+        // Use viewport-relative coordinates for both the marker and native
+        // page scroll. A short inner panel is not the whole WebView.
+        var bounds = [(area[0] - v.offsetTop) / v.height, (area[1] - v.offsetTop) / v.height];
+        if (!scrollable) return "page:" + bounds.join(":");
+
+        var height = area[1] - area[0];
+        if (height <= 0) return "false";
+        var step = height * (1 - offsetPercent) - offsetFraction * v.height;
+        if (step <= 0) {
+            step = Math.max(1, Math.floor(height * 0.5));
+        }
         var before = scrollable.scrollTop;
         scrollable.scrollBy({
-            top: scrollAmount,
+            top: direction * Math.min(height, step),
             left: 0,
-            behavior: 'auto'
+            behavior: 'instant'
         });
-        // Report how far it really moved, as a fraction of the container's own
-        // height: the native side needs it to place the page-turn marker, and a
-        // ratio survives the CSS-px to device-px conversion. Clamping at the
-        // document end makes this smaller than the requested amount.
-        var moved = scrollable.clientHeight > 0
-            ? (scrollable.scrollTop - before) / scrollable.clientHeight
-            : 0;
-        return "true:" + moved;
+        var moved = (scrollable.scrollTop - before) / v.height;
+        return "inner:" + bounds.join(":") + ":" + moved;
     };
 
     window.__einkbroScrollToTop = function() {

@@ -7,7 +7,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 class WebViewNavigationHelper(
@@ -64,16 +63,7 @@ class WebViewNavigationHelper(
         scrollToTwoColumnPage(currentTwoColumnPage() + 1)
         reportPageTurn(markerScrollPos() - before)
     } else {
-        val before = webView.scrollY
-        jsPageScroll(1) { handled, movedRatio ->
-            if (!handled) {
-                webView.scrollBy(0, shiftOffset())
-                webView.scrollY = min(webView.verticalScrollRange() - shiftOffset(), webView.scrollY)
-                reportPageTurn(webView.scrollY - before)
-            } else {
-                reportPageTurn((movedRatio * markerAxisSize()).roundToInt(), nativeScroll = false)
-            }
-        }
+        scrollPage(1)
     }
 
     fun pageUpWithNoAnimation() = if (webView.isVerticalRead) {
@@ -85,16 +75,7 @@ class WebViewNavigationHelper(
         scrollToTwoColumnPage(currentTwoColumnPage() - 1)
         reportPageTurn(markerScrollPos() - before)
     } else {
-        val before = webView.scrollY
-        jsPageScroll(-1) { handled, movedRatio ->
-            if (!handled) {
-                webView.scrollBy(0, -shiftOffset())
-                webView.scrollY = max(0, webView.scrollY)
-                reportPageTurn(webView.scrollY - before)
-            } else {
-                reportPageTurn((movedRatio * markerAxisSize()).roundToInt(), nativeScroll = false)
-            }
-        }
+        scrollPage(-1)
     }
 
     // --- Page-turn seam ---------------------------------------------------
@@ -117,7 +98,12 @@ class WebViewNavigationHelper(
      * [nativeScroll] is false when the turn was handled inside the page by
      * fix_scrolling.js: the web view's own scrollY did not move.
      */
-    private fun reportPageTurn(delta: Int, nativeScroll: Boolean = true) {
+    private fun reportPageTurn(
+        delta: Int,
+        nativeScroll: Boolean = true,
+        start: Int = 0,
+        end: Int = markerAxisSize(),
+    ) {
         // Pin the scrollbar to the turn. The turn already repaints the whole
         // screen, so drawing the bar in that frame is free and it then costs
         // nothing until the next turn, while the fade would spend its animation
@@ -133,14 +119,14 @@ class WebViewNavigationHelper(
             onPageTurn(scrollsSideways(), null)
             return
         }
-        val size = markerAxisSize()
+        val size = end - start
         // Nothing moved, or the turn was a clean full screen with no overlap:
         // either way there is no seam inside the viewport to mark.
         if (delta == 0 || size <= 0 || abs(delta) >= size) {
             onPageTurn(scrollsSideways(), null)
             return
         }
-        val offset = if (delta > 0) (size - delta) else -delta
+        val offset = (if (delta > 0) end else start) - delta
         onPageTurn(scrollsSideways(), offset.toFloat())
     }
 
@@ -226,29 +212,35 @@ class WebViewNavigationHelper(
         }
     }
 
-    /**
-     * Runs the in-page scroll helper. [handler] receives whether the page handled
-     * the scroll itself in an inner container and, if so, how far that container
-     * moved as a fraction of its own height (signed, following the direction).
-     */
-    private fun jsPageScroll(direction: Int, handler: (Boolean, Double) -> Unit) {
+    private fun scrollPage(direction: Int) {
+        val height = webView.height
+        if (height <= 0) return
         val offset = parsePageReservedOffset()
-        val offsetPercent = when (offset) {
-            is PageReservedOffset.Percent -> offset.value / 100.0
-            is PageReservedOffset.Dp -> 0.0
-        }
-        // JS operates in CSS pixels (= Android dp at 1x zoom), not physical pixels.
-        val offsetCssPx = when (offset) {
-            is PageReservedOffset.Percent -> 0
-            is PageReservedOffset.Dp -> offset.value
-        }
+        val percent = if (offset is PageReservedOffset.Percent) offset.value / 100.0 else 0.0
+        val pixels = if (offset is PageReservedOffset.Dp) offset.value.dp(webView.context) else 0
+        // A fraction of WebView height converts a dp overlap even on zoomed pages.
+        val fraction = pixels.toDouble() / height
         webView.evaluateJavascript(
-            "window.__einkbroPageScroll && window.__einkbroPageScroll($direction, $offsetPercent, $offsetCssPx)"
+            "window.__einkbroPageScroll && window.__einkbroPageScroll($direction, $percent, $fraction)"
         ) { result ->
-            val text = result?.trim('"').orEmpty()
-            val handled = text.startsWith("true")
-            val movedRatio = text.substringAfter(':', "").toDoubleOrNull() ?: 0.0
-            handler(handled, movedRatio)
+            // The page can replace this function. Only accept finite viewport coordinates.
+            val parts = result?.trim('"')?.split(':', limit = 4).orEmpty()
+            fun coordinate(index: Int): Int? = parts.getOrNull(index)?.toDoubleOrNull()
+                ?.takeIf { it in 0.0..1.0 }?.let { (it * height).roundToInt() }
+            val start = coordinate(1) ?: 0
+            val end = coordinate(2) ?: height
+            if (parts.firstOrNull() == "inner") {
+                val moved = parts.getOrNull(3)?.toDoubleOrNull()?.takeIf { it in -1.0..1.0 } ?: 0.0
+                reportPageTurn((moved * height).roundToInt(), false, start, end)
+            } else {
+                // JS disabled or not injected yet: retain the original full viewport.
+                val visible = end - start
+                if (visible <= 0) return@evaluateJavascript
+                val step = (visible * (1 - percent) - pixels).roundToInt()
+                val before = webView.scrollY
+                webView.scrollBy(0, direction * step.coerceIn(0, visible))
+                reportPageTurn(webView.scrollY - before, true, start, end)
+            }
         }
     }
 
