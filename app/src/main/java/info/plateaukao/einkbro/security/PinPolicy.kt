@@ -48,6 +48,7 @@ internal data class Attempts(val failures: Int = 0, val boot: Int = 0, val since
 }
 
 internal object PinPolicy {
+    private const val ITERATIONS = 600_000
     const val MIN_LENGTH = 4
     const val MAX_LENGTH = 64
 
@@ -60,14 +61,46 @@ internal object PinPolicy {
 
     // API 24/25 lack PBKDF2WithHmacSHA256. Record the choice across OS upgrades.
     fun derive(pin: String, salt: ByteArray, legacy: Boolean): ByteArray {
+        // Only the existing ASCII PIN format has an unambiguous byte encoding.
+        if (!legacy && valid(pin) && salt.size == 16) {
+            NativePin.tryDerive(pin, salt, ITERATIONS)?.let { return it }
+        }
         val chars = pin.toCharArray()
-        val spec = PBEKeySpec(chars, salt, if (legacy) 1_300_000 else 600_000, 256)
+        val spec = PBEKeySpec(chars, salt, if (legacy) 1_300_000 else ITERATIONS, 256)
         chars.fill('\u0000')
         return try {
             val algorithm = if (legacy) "PBKDF2WithHmacSHA1" else "PBKDF2WithHmacSHA256"
             SecretKeyFactory.getInstance(algorithm).generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
+        }
+    }
+}
+
+// The platform implementation remains available for old records, JVM tests and
+// devices where the ABI-specific library cannot be loaded.
+@androidx.annotation.Keep
+internal object NativePin {
+    private val available by lazy {
+        try {
+            System.loadLibrary("einkbro_pin")
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+    }
+
+    private external fun derive(pin: ByteArray, salt: ByteArray, iterations: Int): ByteArray?
+
+    fun tryDerive(pin: String, salt: ByteArray, iterations: Int): ByteArray? {
+        if (!available) return null
+        val bytes = pin.toByteArray(Charsets.US_ASCII)
+        return try {
+            derive(bytes, salt, iterations)
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } finally {
+            bytes.fill(0)
         }
     }
 }

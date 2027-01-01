@@ -14,6 +14,9 @@ import android.os.Build
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import info.plateaukao.einkbro.security.AppLock
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -40,6 +43,7 @@ class EBWebChromeClient(
         userGesture: Boolean,
         resultMsg: Message,
     ): Boolean {
+        if (AppLock.locked) return false
         val webviewParent = ebWebView.parent as? ViewGroup ?: return false
         val newWebView = WebView(view.context).apply { initWebView(this) }
         var popupClosed = false
@@ -63,7 +67,7 @@ class EBWebChromeClient(
                 view: WebView?,
                 request: WebResourceRequest?,
             ): Boolean {
-                if (popupClosed || isUrlProcessed) return true
+                if (AppLock.locked || popupClosed || isUrlProcessed) return true
                 val urlString = request?.url?.toString() ?: return false
 
                 if (urlString.startsWith("blob:")) {
@@ -174,6 +178,7 @@ class EBWebChromeClient(
     }
 
     override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+        if (AppLock.locked) return callback.onCustomViewHidden()
         chromeCallback?.onShowCustomView(view, callback)
         super.onShowCustomView(view, callback)
     }
@@ -188,11 +193,16 @@ class EBWebChromeClient(
         filePathCallback: ValueCallback<Array<Uri>>,
         fileChooserParams: FileChooserParams,
     ): Boolean {
+        if (AppLock.locked) return false
         chromeCallback?.showFileChooser(filePathCallback)
         return true
     }
 
     override fun onPermissionRequest(request: PermissionRequest?) {
+        if (AppLock.locked) {
+            request?.deny()
+            return
+        }
         if (request?.resources?.contains("android.webkit.resource.AUDIO_CAPTURE") == true) {
             HelperUnit.grantPermissionsMicrophone(ebWebView.context as Activity)
             request.grant(request.resources)
@@ -205,14 +215,33 @@ class EBWebChromeClient(
         origin: String,
         callback: GeolocationPermissions.Callback,
     ) {
+        if (AppLock.locked) return callback.invoke(origin, false, false)
         val activity = ebWebView.context as Activity
         // Don't grant before ACCESS_FINE_LOCATION is settled: a grant while the
         // permission is still missing makes the WebView's geolocation stack start
         // permissionless and keep failing until the process restarts (#391).
         HelperUnit.requestLocationPermission(activity) { granted ->
-            callback.invoke(origin, granted, false)
+            callback.invoke(origin, granted && !AppLock.locked, false)
         }
     }
+
+    private fun cancelIfLocked(result: JsResult): Boolean {
+        if (!AppLock.locked) return false
+        result.cancel()
+        return true
+    }
+
+    override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult) =
+        cancelIfLocked(result)
+
+    override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult) =
+        cancelIfLocked(result)
+
+    override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult) =
+        cancelIfLocked(result)
+
+    override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult) =
+        cancelIfLocked(result)
 
     override fun onConsoleMessage(message: ConsoleMessage): Boolean {
         Log.d(TAG, message.message())

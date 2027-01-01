@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.browser
 
+import info.plateaukao.einkbro.security.AppLock
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -435,7 +437,7 @@ class EBWebViewClient(
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-        handleUri(view, request.url)
+        AppLock.locked || handleUri(view, request.url)
 
     private fun handleUri(webView: WebView, uri: Uri): Boolean {
         val url = uri.toString()
@@ -590,7 +592,7 @@ class EBWebViewClient(
         host: String?,
         realm: String?,
     ) {
-        sslHandler.onReceivedHttpAuthRequest(handler)
+        if (AppLock.locked) handler?.cancel() else sslHandler.onReceivedHttpAuthRequest(handler)
     }
 
     override fun onReceivedError(
@@ -726,6 +728,7 @@ class EBWebViewClient(
     }
 
     override fun onFormResubmission(view: WebView, doNotResend: Message, resend: Message) {
+        if (AppLock.locked) return doNotResend.sendToTarget()
         val holder = view.context as? Activity ?: return
         val showDialog = mutableStateOf(true)
         val rootView = holder.findViewById<ViewGroup>(android.R.id.content)
@@ -783,13 +786,14 @@ class EBWebViewClient(
     }
 
     override fun onReceivedClientCertRequest(view: WebView, request: ClientCertRequest) {
+        if (AppLock.locked) return request.cancel()
         sslHandler.onReceivedClientCertRequest(view, request) {
             super.onReceivedClientCertRequest(view, request)
         }
     }
 
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
-        sslHandler.onReceivedSslError(view, handler, error)
+        if (AppLock.locked) handler.cancel() else sslHandler.onReceivedSslError(view, handler, error)
 
     companion object {
         // A valid transparent 1x1 GIF prevents Chromium from drawing its broken-image icon.

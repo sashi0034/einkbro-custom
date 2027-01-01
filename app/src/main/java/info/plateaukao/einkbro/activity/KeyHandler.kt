@@ -232,7 +232,7 @@ class KeyHandler(
         }
     }
 
-    private fun cancelPendingPageTurns() {
+    internal fun cancelPendingPageTurns() {
         pendingPageTurnJobs.values.forEach { it.cancel() }
         pendingPageTurnJobs.clear()
     }

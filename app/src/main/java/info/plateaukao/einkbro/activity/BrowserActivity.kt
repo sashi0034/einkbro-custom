@@ -503,7 +503,11 @@ open class BrowserActivity : ProtectedActivity(), BrowserController {
 
     // ── BrowserAction dispatch ─────────────────────────────────────────────
 
-    fun dispatch(action: BrowserAction) = when (action) {
+    fun dispatch(action: BrowserAction) {
+        if (contentAllowed) dispatchBrowserAction(action)
+    }
+
+    private fun dispatchBrowserAction(action: BrowserAction) = when (action) {
         is BrowserAction.Noop -> Unit
         is BrowserAction.NewATab -> newATab()
         is BrowserAction.DuplicateTab -> duplicateTab()
@@ -668,7 +672,7 @@ open class BrowserActivity : ProtectedActivity(), BrowserController {
     override fun showSavedPages() = fileHandlingDelegate.showSavedPages()
 
     override fun onLongPress(message: Message, event: MotionEvent?) = contextMenuDelegate.onLongPress(message, event)
-    override fun handleKeyEvent(event: KeyEvent): Boolean = keyHandler.handleKeyEvent(event)
+    override fun handleKeyEvent(event: KeyEvent): Boolean = contentAllowed && keyHandler.handleKeyEvent(event)
     override fun focusOnInput() = inputBarDelegate.focusOnInput()
 
     override fun onRenderProcessGone(webView: EBWebView) {
@@ -1009,9 +1013,37 @@ open class BrowserActivity : ProtectedActivity(), BrowserController {
         dispatchIntent(intent)
     }
 
+    override fun pauseContentForLock(): View? {
+        if (!browserState.isWebViewInitialized) return null
+        keyHandler.cancelPendingPageTurns()
+        actionModeDelegate.onPause()
+        browserContainer.pauseAll()
+        if (isTwoPaneControllerInitialized() && twoPaneController.isSecondPaneDisplayed()) {
+            twoPaneController.getSecondWebView().onPause()
+        }
+        // Lock takes precedence over background media playback.
+        ebWebView.pauseTimers()
+        // A dialog or fullscreen window can outlive a content view swap.
+        if (fullscreenDelegate.fullscreenHolder != null || !AppLock.canDetachBrowser() ||
+            supportFragmentManager.fragments.any { it is androidx.fragment.app.DialogFragment }
+        ) return null
+        return binding.root
+    }
+
+    override fun resumeAfterLock() {
+        if (config.tab.enableWebBkgndLoad) browserContainer.resumeAll() else ebWebView.resumeWebView()
+        if (isTwoPaneControllerInitialized() && twoPaneController.isSecondPaneDisplayed()) {
+            twoPaneController.getSecondWebView().onResume()
+        }
+        if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) resumeBrowser()
+    }
+
     override fun onResume() {
         super.onResume()
-        if (!contentAllowed) return
+        if (contentAllowed) resumeBrowser()
+    }
+
+    private fun resumeBrowser() {
         displayConfigDelegate.onResume()
         if (config.restartChanged) { config.restartChanged = false; dialogManager.showRestartConfirmDialog() }
         statusbarViewController.refresh()

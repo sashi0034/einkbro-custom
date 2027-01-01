@@ -31,6 +31,11 @@ class PinPolicyTest {
         val salt = ByteArray(16)
         val key = PinPolicy.derive("Pin12345", salt, false)
         assertEquals(32, key.size)
+        // Existing records use PBKDF2-HMAC-SHA256 with 600,000 iterations.
+        assertEquals(
+            "2f16760faf9b798cb1e2bce2c9163d9abb08a8ea682b97902dde3d08343dc819",
+            key.joinToString("") { "%02x".format(it) },
+        )
         assertArrayEquals(key, PinPolicy.derive("Pin12345", salt, false))
         assertFalse(key.contentEquals(PinPolicy.derive("pin12345", salt, false)))
         assertFalse(key.contentEquals(PinPolicy.derive("Pin12345", ByteArray(16) { 1 }, false)))

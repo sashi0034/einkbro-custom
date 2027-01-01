@@ -49,6 +49,13 @@ val hasUploadKeystore = keystoreProps.containsKey("storeFile")
 
 android {
     compileSdk = 36
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     signingConfigs {
         if (hasUploadKeystore) {
@@ -70,7 +77,10 @@ android {
         targetSdk = 36
         // Keep pre-lock builds (160701) below the protected release for downgrade checks.
         versionCode = 16_07_02
-        versionName = "16.7.1-pin2"
+        versionName = "16.7.1-pin3"
+        externalNativeBuild {
+            cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" }
+        }
 
         // Google Drive backup sync: an "installed app" OAuth client (not a secret;
         // PKCE, no client secret) with the reversed-client-id custom-scheme redirect.

@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.view
 
+import info.plateaukao.einkbro.security.AppLock
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -683,7 +685,7 @@ open class EBWebView(
 
     /* continue playing if preference is set */
     override fun onWindowVisibilityChanged(visibility: Int) {
-        if (config.browser.continueMedia) {
+        if (config.browser.continueMedia && !AppLock.locked) {
             if (visibility != GONE && visibility != INVISIBLE) super.onWindowVisibilityChanged(
                 VISIBLE
             )
@@ -936,8 +938,7 @@ open class EBWebView(
     }
 
     override fun resumeWebView() {
-        onResume()
-        //resumeTimers()
+        if (!AppLock.locked) onResume()
     }
 
     fun update(progress: Int) {

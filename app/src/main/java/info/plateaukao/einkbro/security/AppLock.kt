@@ -5,11 +5,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.inspector.WindowInspector
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import info.plateaukao.einkbro.activity.PinSettingsActivity
@@ -72,6 +74,13 @@ internal object AppLock {
         checkLock()
         activities.add(activity)
     }
+
+    // Dialogs have their own window tokens and can stay interactive after an
+    // Activity swaps its content. Recreate if any non-Activity window is attached.
+    fun canDetachBrowser(): Boolean = Build.VERSION.SDK_INT >= 29 &&
+        WindowInspector.getGlobalWindowViews().all { root ->
+            activities.any { it.window.peekDecorView() === root }
+        }
 
     fun detach(activity: ProtectedActivity) {
         if (settingsAuthActivity === activity) clearSettingsAuth()
